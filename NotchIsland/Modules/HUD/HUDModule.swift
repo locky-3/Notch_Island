@@ -47,48 +47,61 @@ final class HUDModule: IslandModule {
         activities.endAll()
     }
 
+    /// Pola obok notcha szersze niż domyślne: ikona po lewej, pasek z marginesem po prawej,
+    /// żeby nie dochodził do zaokrąglonej krawędzi wyspy.
+    func compactWidth(for activity: Activity) -> CGFloat { 68 }
+
     func compactLeading(for activity: Activity) -> some View {
-        if let event {
-            let display = HUDDisplay(event: event)
-            Image(systemName: display.symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .accessibilityLabel(display.label)
+        Group {
+            if let event {
+                let display = HUDDisplay(event: event)
+                Image(systemName: display.symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 20, alignment: .center)
+                    .accessibilityLabel(display.label)
+            }
         }
+        .padding(.leading, 12)
     }
 
     func compactTrailing(for activity: Activity) -> some View {
-        if let event {
-            let display = HUDDisplay(event: event)
-            HUDLevelBar(level: display.level)
-                .accessibilityLabel(display.label)
-                .accessibilityValue(display.level.formatted(.percent.precision(.fractionLength(0))))
-        }
-    }
-
-    /// Po najechaniu w trakcie pokazywania paska wyspa rozwija się na tym module,
-    /// więc pokazujemy ostatnią wartość zamiast pustej zakładki.
-    var expandedSize: CGSize { CGSize(width: 300, height: 86) }
-
-    func expandedView() -> some View {
-        VStack(spacing: 10) {
+        Group {
             if let event {
                 let display = HUDDisplay(event: event)
-                Label(display.label, systemImage: display.symbol)
-                    .font(.headline)
-                HUDLevelBar(level: display.level)
-                    .frame(width: 80)
+                HUDLevelBar(level: display.level, height: 5)
+                    .frame(width: 42)
+                    .accessibilityLabel(display.label)
+                    .accessibilityValue(display.level.formatted(.percent.precision(.fractionLength(0))))
+            }
+        }
+        .padding(.trailing, 14)
+    }
+
+    /// Po najechaniu w trakcie pokazywania paska wyspa rozwija się na tym module.
+    var expandedSize: CGSize { CGSize(width: 320, height: 58) }
+
+    func expandedView() -> some View {
+        HStack(spacing: 12) {
+            if let event {
+                let display = HUDDisplay(event: event)
+                Image(systemName: display.symbol)
+                    .font(.system(size: 16, weight: .semibold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 26)
+                HUDLevelBar(level: display.level, height: 6)
                 Text(display.level, format: .percent.precision(.fractionLength(0)))
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText())
+                    .frame(width: 40, alignment: .trailing)
             } else {
                 Image(systemName: systemImage)
-                    .font(.title2)
                 Text("Naciśnij klawisz głośności albo jasności")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
         }
+        .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -128,21 +141,19 @@ private struct HUDDisplay {
 @MainActor
 private struct HUDLevelBar: View {
     let level: Double
+    var height: CGFloat = 6
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
-            let width = min(proxy.size.width, 80)
             ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.23))
-                Capsule().fill(.primary)
-                    .frame(width: width * level)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: level)
+                Capsule().fill(.white.opacity(0.22))
+                Capsule().fill(.white)
+                    .frame(width: max(height, proxy.size.width * level))
+                    .opacity(level > 0 ? 1 : 0)
             }
-            .frame(width: width, height: 6)
-            .frame(maxWidth: .infinity)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: level)
         }
-        .frame(maxWidth: 80)
-        .frame(height: 6)
+        .frame(height: height)
     }
 }
