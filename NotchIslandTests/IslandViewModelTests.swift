@@ -62,6 +62,34 @@ struct IslandViewModelTests {
         model.stopModules()
     }
 
+    @Test func shortEventDoesNotComeBackOnHover() async throws {
+        let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 20))
+        let events = SystemEventsModule(service: MockSystemEventsService(), settings: .ephemeral())
+        model.setModules([events])
+        let copied = Activity(moduleID: events.id, key: SystemEventsModule.eventKey, priority: .medium, lifetime: .timed(.seconds(2)))
+        model.apply(.show(copied), from: events.id)
+        model.apply(.end(key: SystemEventsModule.eventKey), from: events.id)
+        model.setHovering(true)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(model.state == .collapsed)
+        model.stopModules()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func expandedIslandFitsModuleContent() async throws {
+        let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 0))
+        model.updateGeometry(Self.notchedScreen)
+        let events = SystemEventsModule(service: MockSystemEventsService(), settings: .ephemeral())
+        model.setModules([events])
+        let copied = Activity(moduleID: events.id, key: SystemEventsModule.eventKey, priority: .medium, lifetime: .timed(.seconds(5)))
+        model.apply(.show(copied), from: events.id)
+        model.setHovering(true)
+        #expect(await eventually { model.state == .expanded })
+        #expect(model.bodySize == CGSize(width: events.expandedSize.width, height: 32 + events.expandedSize.height))
+        #expect(model.bodySize.height < 32 + IslandMetrics.expandedContentHeight)
+        model.stopModules()
+    }
+
     @Test func compactWidthComesFromModule() {
         let model = IslandViewModel(settings: .ephemeral())
         model.updateGeometry(Self.notchedScreen)

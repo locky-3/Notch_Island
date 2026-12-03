@@ -67,6 +67,8 @@ final class BatteryModule: IslandModule {
         activeAlert = nil
     }
 
+    var expandedSize: CGSize { CGSize(width: 320, height: 72) }
+
     /// Pigułka jak w iPhonie: napis po lewej, procent z baterią po prawej.
     func compactWidth(for activity: Activity) -> CGFloat { 92 }
 

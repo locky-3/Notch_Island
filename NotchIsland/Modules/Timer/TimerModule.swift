@@ -138,6 +138,8 @@ final class TimerModule: IslandModule {
 
     func compactWidth(for activity: Activity) -> CGFloat { 48 }
 
+    var expandedSize: CGSize { CGSize(width: 340, height: state.mode == .pomodoro ? 92 : 80) }
+
     func compactLeading(for activity: Activity) -> some View {
         let finished = activity.key == Self.finishedKey
         Image(systemName: finished ? "bell.fill" : state.phase.symbol)

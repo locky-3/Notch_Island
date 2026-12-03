@@ -42,6 +42,10 @@ protocol IslandModule: AnyObject {
     /// `IslandMetrics.compactSideWidth`; szersza np. dla napisu „Ładowanie”.
     func compactWidth(for activity: Activity) -> CGFloat
 
+    /// Rozmiar treści rozwiniętej wyspy (pod notchem, z marginesami). Wyspa dopasowuje się
+    /// do niego, jak Dynamic Island: krótkie zdarzenie to niska pigułka, odtwarzacz to pełna karta.
+    var expandedSize: CGSize { get }
+
     /// Widok na lewo od notcha (stan compact), w polu o szerokości `compactWidth(for:)`.
     @ViewBuilder func compactLeading(for activity: Activity) -> CompactLeading
     /// Widok na prawo od notcha (stan compact).
@@ -56,6 +60,7 @@ extension IslandModule {
     var permissions: [AppPermission] { [] }
     var isEnabledByDefault: Bool { permissions.isEmpty }
     func compactWidth(for activity: Activity) -> CGFloat { IslandMetrics.compactSideWidth }
+    var expandedSize: CGSize { CGSize(width: IslandMetrics.expandedMinWidth, height: IslandMetrics.expandedContentHeight) }
 
     func anyCompactLeading(for activity: Activity) -> AnyView { AnyView(compactLeading(for: activity)) }
     func anyCompactTrailing(for activity: Activity) -> AnyView { AnyView(compactTrailing(for: activity)) }

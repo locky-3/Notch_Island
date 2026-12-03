@@ -190,7 +190,9 @@ final class IslandViewModel {
         if next != currentActivity {
             withAnimation(Self.animation) { currentActivity = next }
         }
-        if let next { lastActiveModuleID = next.moduleID }
+        // Tylko trwające aktywności (muzyka, minutnik, półka) zostają „ostatnio używanym” modułem;
+        // krótkie zdarzenia i alerty po zniknięciu nie wracają przy najechaniu.
+        if let next, next.lifetime == .continuous { lastActiveModuleID = next.moduleID }
         scheduleExpiry()
     }
 
@@ -231,17 +233,24 @@ final class IslandViewModel {
         case .compact:
             CGSize(width: notchSize.width + 2 * compactSideWidth, height: notchSize.height)
         case .expanded:
-            CGSize(
-                width: max(IslandMetrics.expandedMinWidth, notchSize.width + 2 * IslandMetrics.compactSideWidth),
-                height: notchSize.height + IslandMetrics.expandedContentHeight
-            )
+            expandedBodySize(for: isFileDragNear ? dropTarget.flatMap { module(withID: $0.id) } : selectedModule)
         }
     }
 
-    /// Rozmiar kształtu po rozwinięciu (strefa upuszczania plików).
+    /// Rozwinięta wyspa w rozmiarze treści modułu, ale nie węższa niż notch z polami compact.
+    private func expandedBodySize(for module: (any IslandModule)?) -> CGSize {
+        let content = module?.expandedSize
+            ?? CGSize(width: IslandMetrics.expandedMinWidth, height: IslandMetrics.expandedContentHeight)
+        return CGSize(
+            width: max(content.width, notchSize.width + 2 * IslandMetrics.compactSideWidth),
+            height: notchSize.height + content.height
+        )
+    }
+
+    /// Rozmiar kształtu po rozwinięciu na module przyjmującym pliki (strefa upuszczania).
     var expandedShapeSize: CGSize {
-        let width = max(IslandMetrics.expandedMinWidth, notchSize.width + 2 * IslandMetrics.compactSideWidth)
-        return CGSize(width: width + 2 * topCornerRadius, height: notchSize.height + IslandMetrics.expandedContentHeight)
+        let body = expandedBodySize(for: dropTarget.flatMap { module(withID: $0.id) })
+        return CGSize(width: body.width + 2 * topCornerRadius, height: body.height)
     }
 
     /// Rozmiar całego kształtu razem z uszami; ten obszar przechwytuje kursor.

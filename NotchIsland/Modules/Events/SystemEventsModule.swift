@@ -78,6 +78,9 @@ final class SystemEventsModule: IslandModule {
 
     // MARK: Widoki
 
+    /// Niska pigułka: ikona i dwie linijki tekstu.
+    var expandedSize: CGSize { CGSize(width: 320, height: 66) }
+
     func compactWidth(for activity: Activity) -> CGFloat {
         guard activity.key == Self.eventKey, let lastEvent else { return IslandMetrics.compactSideWidth }
         return EventPresentation(lastEvent).compactText == nil ? IslandMetrics.compactSideWidth : 96

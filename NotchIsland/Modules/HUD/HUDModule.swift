@@ -67,6 +67,8 @@ final class HUDModule: IslandModule {
 
     /// Po najechaniu w trakcie pokazywania paska wyspa rozwija się na tym module,
     /// więc pokazujemy ostatnią wartość zamiast pustej zakładki.
+    var expandedSize: CGSize { CGSize(width: 300, height: 86) }
+
     func expandedView() -> some View {
         VStack(spacing: 10) {
             if let event {
