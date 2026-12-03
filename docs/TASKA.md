@@ -83,7 +83,7 @@ ostrzeżenie na 3 s. Expanded: szczegóły. Testy logiki progów z mockiem serwi
 Zarejestruj moduł jedną linią w ModuleRegistry.swift.
 ```
 
-### [ ] 1.9 · Codex · zależy od: 1.1–1.4
+### [x] 1.9 · Codex · zależy od: 1.1–1.4
 ```
 Dodaj .github/workflows/build.yml: runner macos-15, brew install xcodegen,
 xcodegen generate, xcodebuild build + test (bez podpisywania: CODE_SIGNING_ALLOWED=NO).
