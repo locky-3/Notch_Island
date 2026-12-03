@@ -20,6 +20,14 @@ targets:
     platform: macOS
     sources:
       - path: NotchIsland
+      - path: Vendor/mediaremote-adapter/bin/mediaremote-adapter.pl
+        buildPhase: resources
+    dependencies:
+      # Framework ładuje skrypt Perl, nie aplikacja: osadzamy go, ale nie linkujemy.
+      - target: MediaRemoteAdapter
+        link: false
+        embed: true
+        codeSign: true
     info:
       path: NotchIsland/Resources/Info.plist
       properties:
@@ -45,6 +53,42 @@ targets:
         CODE_SIGN_STYLE: Manual
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES
+
+  # ungive/mediaremote-adapter (submoduł). Budowany ze źródeł, bez CMake.
+  MediaRemoteAdapter:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Vendor/mediaremote-adapter/src
+        excludes:
+          - "test/**"
+      - path: Vendor/mediaremote-adapter/include
+        buildPhase: headers
+        headerVisibility: public
+    settings:
+      base:
+        PRODUCT_NAME: MediaRemoteAdapter
+        PRODUCT_BUNDLE_IDENTIFIER: com.vandenbe.MediaRemoteAdapter
+        GENERATE_INFOPLIST_FILE: YES
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_MODULES: YES
+        DEFINES_MODULE: NO
+        # Skrypt Perl woła funkcje frameworka po nazwie: symbole muszą być widoczne.
+        GCC_SYMBOLS_PRIVATE_EXTERN: NO
+        OTHER_CFLAGS: ["-fvisibility=default"]
+        OTHER_LDFLAGS: ["-framework", "Foundation", "-framework", "AppKit", "-framework", "UniformTypeIdentifiers"]
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/Vendor/mediaremote-adapter/include"
+          - "$(SRCROOT)/Vendor/mediaremote-adapter/src"
+        # Kod zewnętrzny: jego ostrzeżenia nie są naszymi.
+        GCC_WARN_INHIBIT_ALL_WARNINGS: YES
+        SWIFT_SUPPRESS_WARNINGS: YES
+        SKIP_INSTALL: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        ENABLE_HARDENED_RUNTIME: YES
 
   NotchIslandTests:
     type: bundle.unit-test

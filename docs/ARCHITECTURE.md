@@ -33,6 +33,19 @@ Kliknięcia przechodzą do aplikacji pod spodem, dopóki kursor nie jest nad ksz
 
 Aktywność czasowa znika sama, a jej ponowne zgłoszenie z tym samym kluczem liczy czas od nowa. Wtedy wraca ciągła aktywność o najwyższym priorytecie. View model trzyma tylko jeden timer, do najbliższego wygaśnięcia, i nie ma go wcale, gdy aktywności czasowych brak.
 
+## Muzyka: skąd biorą się dane
+
+`FallbackNowPlayingProvider` (`Services/NowPlaying/`) to provider, którego używa moduł Muzyka. Implementuje `NowPlayingProvider`, tak jak oba źródła pod spodem:
+
+| Źródło | Co widzi | Jak działa |
+| --- | --- | --- |
+| `MediaRemoteAdapterProvider` | Każdą aplikację, także Safari i Chrome | `/usr/bin/perl mediaremote-adapter.pl <framework> stream`. Linie JSON (pełny stan, potem diffy) składa `MediaRemoteAdapterParser`. Po awarii restart z backoffem 0,5 s → 30 s. Sterowanie: `send 2/4/5`, `seek <µs>` |
+| `AppleScriptNowPlayingProvider` | Spotify i Muzyka | AppleScript tylko do działającego procesu. Odpytywanie co 1 s, wyłącznie gdy coś gra |
+
+Reguła przełączania w trybie „Automatycznie”: jeśli adapter nie przyśle żadnej linii w ciągu 5 s albo padnie 3 razy z rzędu, przełączamy się na AppleScript i logujemy powód (`log stream --predicate 'subsystem == "com.notchisland.NotchIsland"'`). Ustawienie „Tylko AppleScript” (Ustawienia → Muzyka, klucz `nowPlayingSourceMode`) działa od razu.
+
+`Vendor/mediaremote-adapter` to submoduł git. Klonuj z `--recursive` albo uruchom `git submodule update --init`, a w CI użyj `actions/checkout` z `submodules: true`. Target `MediaRemoteAdapter` w `project.yml` buduje framework ze źródeł (bez CMake). Framework jest osadzony w `Contents/Frameworks`, ale **nie** linkowany, a skrypt leży w `Contents/Resources`. Gdy którejś części brakuje, provider zgłasza `.unavailable` i od razu działa AppleScript.
+
 ## Jak dodać nowy moduł
 
 Przykład: moduł `Battery`. Pełny działający wzór to `Modules/Demo/DemoModule.swift`.

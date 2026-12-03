@@ -134,7 +134,7 @@ final class AppleScriptNowPlayingProvider: NowPlayingProvider {
         }
 
         return NowPlayingTrack(
-            source: source, title: raw.title, artist: raw.artist, album: raw.album,
+            bundleIdentifier: source.rawValue, title: raw.title, artist: raw.artist, album: raw.album,
             duration: duration, position: min(max(0, raw.position), duration),
             state: state, artwork: artwork
         )

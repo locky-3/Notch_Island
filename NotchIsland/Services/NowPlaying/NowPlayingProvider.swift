@@ -20,7 +20,8 @@ enum NowPlayingArtwork: Equatable, Sendable {
 }
 
 struct NowPlayingTrack: Equatable, Sendable {
-    let source: NowPlayingSource
+    /// Aplikacja, która odtwarza: Spotify, Muzyka, ale też np. Safari albo Chrome (adapter MediaRemote).
+    let bundleIdentifier: String
     let title: String
     let artist: String
     let album: String
@@ -28,6 +29,9 @@ struct NowPlayingTrack: Equatable, Sendable {
     let position: TimeInterval
     let state: PlaybackState
     let artwork: NowPlayingArtwork?
+
+    /// Odtwarzacz obsługiwany przez AppleScript; `nil` dla innych aplikacji.
+    var source: NowPlayingSource? { NowPlayingSource(rawValue: bundleIdentifier) }
 }
 
 @MainActor

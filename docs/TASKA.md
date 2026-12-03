@@ -47,7 +47,7 @@ AppleScriptNowPlayingProvider dla Spotify (com.spotify.client) i Apple Music (co
 Napisz testy parsowania z mockowanym wykonawcą skryptów. Nie ruszaj innych folderów.
 ```
 
-### [ ] 1.6 · Claude Code · zależy od: 1.1–1.4
+### [x] 1.6 · Claude Code · zależy od: 1.1–1.4
 ```
 Dodaj submodule ungive/mediaremote-adapter do Vendor/. Zbuduj MediaRemoteAdapter.framework
 i dołącz go razem z mediaremote-adapter.pl do bundla (Resources).
