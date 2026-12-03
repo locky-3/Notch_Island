@@ -76,7 +76,16 @@ private struct ExpandedIslandContent: View {
 
 extension AnyTransition {
     /// Treść wyspy pojawia się z rozmycia i lekkiego powiększenia, jak w Dynamic Island.
+    /// Ma własną, krótką animację: treść jest widoczna, zanim kształt skończy się rozszerzać,
+    /// i znika, zanim zacznie się zwężać (inaczej przez chwilę widać pustą czarną wyspę).
     static var islandContent: AnyTransition {
+        .asymmetric(
+            insertion: contentChange.animation(.easeOut(duration: 0.16)),
+            removal: contentChange.animation(.easeIn(duration: 0.1))
+        )
+    }
+
+    private static var contentChange: AnyTransition {
         .modifier(
             active: IslandContentTransition(progress: 0),
             identity: IslandContentTransition(progress: 1)
@@ -90,7 +99,7 @@ private struct IslandContentTransition: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(progress)
-            .blur(radius: (1 - progress) * 8)
-            .scaleEffect(0.9 + 0.1 * progress, anchor: .top)
+            .blur(radius: (1 - progress) * 6)
+            .scaleEffect(0.94 + 0.06 * progress, anchor: .top)
     }
 }

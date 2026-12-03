@@ -102,10 +102,11 @@ struct EventIcon: View {
                     .contentTransition(.symbolEffect(.replace))
             }
         }
-        .scaleEffect(appeared ? 1 : 0.4)
-        .opacity(appeared ? 1 : 0)
+        // Bez własnego pojawiania się od zera: ikona wchodzi razem z treścią wyspy,
+        // a potem tylko podskakuje (wcześniej przez chwilę była pusta czarna wyspa).
+        .scaleEffect(appeared ? 1 : 0.85)
         .onAppear {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.6).delay(0.05)) { appeared = true }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { appeared = true }
         }
     }
 }
