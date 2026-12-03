@@ -32,6 +32,7 @@ struct SettingsStoreTests {
         #expect(store.hoverDelayMilliseconds == 150)
         #expect(store.hoverDelay == .milliseconds(150))
         #expect(store.showOnScreensWithoutNotch)
+        #expect(store.hideInFullScreen)
         #expect(store.nowPlayingSourceMode == .auto)
         #expect(store.isModuleEnabled("anything"))
     }
@@ -42,6 +43,7 @@ struct SettingsStoreTests {
         first.registerModules([music, battery])
         first.hoverDelayMilliseconds = 300
         first.showOnScreensWithoutNotch = false
+        first.hideInFullScreen = false
         first.nowPlayingSourceMode = .appleScriptOnly
         first.setModule("battery", enabled: false)
         first.moveModules(fromOffsets: IndexSet(integer: 1), toOffset: 0)
@@ -50,6 +52,7 @@ struct SettingsStoreTests {
         second.registerModules([music, battery])
         #expect(second.hoverDelayMilliseconds == 300)
         #expect(!second.showOnScreensWithoutNotch)
+        #expect(!second.hideInFullScreen)
         #expect(second.nowPlayingSourceMode == .appleScriptOnly)
         #expect(!second.isModuleEnabled("battery"))
         #expect(second.isModuleEnabled("music"))

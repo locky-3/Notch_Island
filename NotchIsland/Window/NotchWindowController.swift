@@ -20,6 +20,11 @@ final class NotchWindowController {
     private var screenObserver: NSObjectProtocol?
     /// Stała przestrzeń nad biurkami: wyspa nie odjeżdża z pulpitem przy ich przełączaniu.
     private var islandSpace: IslandSpace?
+    private var spaceObserver: NSObjectProtocol?
+    /// Na ekranie jest aplikacja na pełnym ekranie (np. film).
+    private var isFullScreenActive = false
+    /// Wyspa schowana na pełnym ekranie (panel przezroczysty, kliknięcia przechodzą).
+    private var isHiddenForFullScreen = false
 
     /// Wyspa ukryta, bo ekran nie ma notcha, a ustawienia każą wtedy jej nie pokazywać.
     private var isHiddenOnThisScreen = false
@@ -48,9 +53,18 @@ final class NotchWindowController {
 
         islandSpace = IslandSpace()
         islandSpace?.add(panel)
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateFullScreen() }
+        }
 
         model.setModules(ModuleRegistry.makeModules())
         observeSettings()
+        observeActivity()
+        updateFullScreen()
 
         let tracker = MouseTracker { [weak self] point in self?.mouseMoved(to: point) }
         tracker.start()
@@ -74,6 +88,8 @@ final class NotchWindowController {
         fileDragMonitor = nil
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         screenObserver = nil
+        if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
+        spaceObserver = nil
         islandSpace?.remove(panel)
         islandSpace?.invalidate()
         islandSpace = nil
@@ -104,18 +120,55 @@ final class NotchWindowController {
     private func observeSettings() {
         withObservationTracking {
             _ = settings.showOnScreensWithoutNotch
+            _ = settings.hideInFullScreen
             _ = settings.disabledModuleIDs
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.updateLayout()
+                self?.updateVisibility()
                 self?.registerDragTypes()
                 self?.observeSettings()
             }
         }
     }
 
+    // MARK: Pełny ekran
+
+    private func updateFullScreen() {
+        guard let screen = NotchGeometry.preferredScreen() else { return }
+        isFullScreenActive = islandSpace?.isFullScreenActive(on: screen) ?? false
+        updateVisibility()
+    }
+
+    private func observeActivity() {
+        withObservationTracking {
+            _ = model.currentActivity
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.updateVisibility()
+                self?.observeActivity()
+            }
+        }
+    }
+
+    /// Na pełnym ekranie wyspa nie zasłania filmu: znika płynnie. Zostaje tylko pasek
+    /// głośności i jasności, bo systemowe okienko jest wtedy zastąpione wyspą.
+    private func updateVisibility() {
+        let hide = settings.hideInFullScreen && isFullScreenActive && model.currentActivity?.moduleID != "hud"
+        guard hide != isHiddenForFullScreen else { return }
+        isHiddenForFullScreen = hide
+        if hide {
+            model.setHovering(false)
+            panel.ignoresMouseEvents = true
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = hide ? 0.2 : 0.25
+            panel.animator().alphaValue = hide ? 0 : 1
+        }
+    }
+
     private func mouseMoved(to point: NSPoint) {
-        guard let geometry, !isHiddenOnThisScreen, !isFileDragging else { return }
+        guard let geometry, !isHiddenOnThisScreen, !isHiddenForFullScreen, !isFileDragging else { return }
         // Obszar sięga 1 pt ponad ekran: kursor dociśnięty do górnej krawędzi ma y == maxY,
         // a CGRect.contains nie obejmuje górnej krawędzi.
         var area = geometry.topCenteredRect(size: model.shapeSize)
@@ -150,7 +203,7 @@ extension NotchWindowController: IslandDropDelegate {
     }
 
     fileprivate func fileDragMoved(to point: NSPoint) {
-        guard let geometry, !isHiddenOnThisScreen, model.dropTarget != nil else { return }
+        guard let geometry, !isHiddenOnThisScreen, !isHiddenForFullScreen, model.dropTarget != nil else { return }
         if !isFileDragging {
             isFileDragging = true
             model.setHovering(false)

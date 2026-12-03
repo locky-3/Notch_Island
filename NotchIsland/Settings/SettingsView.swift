@@ -82,6 +82,7 @@ private struct GeneralSettingsView: View {
                     }
                 }
                 Toggle("Pokazuj na ekranach bez notcha", isOn: $settings.showOnScreensWithoutNotch)
+                Toggle("Ukrywaj na pełnym ekranie (filmy, YouTube, Netflix)", isOn: $settings.hideInFullScreen)
                 Text("Na monitorze bez notcha wyspa jest pigułką u góry ekranu.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

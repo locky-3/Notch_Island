@@ -20,6 +20,7 @@ final class SettingsStore {
     enum Key {
         static let hoverDelay = "hoverDelayMilliseconds"
         static let showOnScreensWithoutNotch = "showOnScreensWithoutNotch"
+        static let hideInFullScreen = "hideInFullScreen"
         static let moduleOrder = "moduleOrder"
         static let disabledModules = "disabledModules"
         static let weatherCity = "weatherCity"
@@ -49,6 +50,12 @@ final class SettingsStore {
     /// Pokazuj pigułkę na ekranie bez notcha (np. na zewnętrznym monitorze).
     var showOnScreensWithoutNotch: Bool {
         didSet { defaults.set(showOnScreensWithoutNotch, forKey: Key.showOnScreensWithoutNotch) }
+    }
+
+    /// Chowaj wyspę, gdy aplikacja jest na pełnym ekranie (film, prezentacja). Głośność
+    /// i jasność pokazują się wtedy dalej.
+    var hideInFullScreen: Bool {
+        didSet { defaults.set(hideInFullScreen, forKey: Key.hideInFullScreen) }
     }
 
     // MARK: Muzyka
@@ -102,6 +109,7 @@ final class SettingsStore {
         self.defaults = defaults
         hoverDelayMilliseconds = defaults.object(forKey: Key.hoverDelay) as? Int ?? 150
         showOnScreensWithoutNotch = defaults.object(forKey: Key.showOnScreensWithoutNotch) as? Bool ?? true
+        hideInFullScreen = defaults.object(forKey: Key.hideInFullScreen) as? Bool ?? true
         nowPlayingSourceMode = NowPlayingSourceMode.current(in: defaults)
         weatherCity = defaults.string(forKey: Key.weatherCity) ?? ""
         disabledEventKinds = Set((defaults.stringArray(forKey: Key.disabledEventKinds) ?? []).compactMap(SystemEventKind.init(rawValue:)))

@@ -16,6 +16,11 @@ final class IslandSpace {
     private typealias SpaceSetLevel = @convention(c) (Int32, UInt64, Int32) -> Void
     private typealias SpacesChange = @convention(c) (Int32, CFArray) -> Void
     private typealias WindowsToSpaces = @convention(c) (Int32, CFArray, CFArray) -> Void
+    private typealias DisplaySpace = @convention(c) (Int32, CFString) -> UInt64
+    private typealias SpaceType = @convention(c) (Int32, UInt64) -> Int32
+
+    /// Typ przestrzeni aplikacji na pełnym ekranie (`CGSSpaceGetType`).
+    private static let fullScreenSpaceType: Int32 = 4
 
     private static let logger = Logger(subsystem: "com.notchisland.NotchIsland", category: "IslandSpace")
 
@@ -25,6 +30,8 @@ final class IslandSpace {
     private let hide: SpacesChange
     private let addWindows: WindowsToSpaces
     private let removeWindows: WindowsToSpaces
+    private let displaySpace: DisplaySpace?
+    private let spaceType: SpaceType?
 
     /// `nil`, gdy system nie udostępnia potrzebnych funkcji.
     init?() {
@@ -54,6 +61,8 @@ final class IslandSpace {
         self.hide = hide
         self.addWindows = addWindows
         self.removeWindows = removeWindows
+        displaySpace = load("CGSManagedDisplayGetCurrentSpace", as: DisplaySpace.self)
+        spaceType = load("CGSSpaceGetType", as: SpaceType.self)
         setLevel(connection, space, Int32.max)
         show(connection, [NSNumber(value: space)] as CFArray)
     }
@@ -66,6 +75,18 @@ final class IslandSpace {
     func remove(_ window: NSWindow) {
         guard window.windowNumber > 0 else { return }
         removeWindows(connection, [NSNumber(value: window.windowNumber)] as CFArray, [NSNumber(value: space)] as CFArray)
+    }
+
+    /// Czy na ekranie jest teraz biurko aplikacji pełnoekranowej (np. film w YouTube,
+    /// Netflix, Safari na pełnym ekranie). `false`, gdy nie da się tego ustalić.
+    func isFullScreenActive(on screen: NSScreen) -> Bool {
+        guard let displaySpace, let spaceType,
+              let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue(),
+              let uuidString = CFUUIDCreateString(nil, uuid)
+        else { return false }
+        let current = displaySpace(connection, uuidString)
+        return current != 0 && spaceType(connection, current) == Self.fullScreenSpaceType
     }
 
     func invalidate() {

@@ -25,6 +25,8 @@ Serwis (API systemu) → Moduł (IslandModule) → ActivityUpdate → IslandView
 
 Wygląd: tło zawsze czarne, tekst biały, kolor tylko jako akcent (np. wizualizer w kolorze okładki). Treść wchodzi z rozmycia i lekkiego powiększenia (`AnyTransition.islandContent`), wyspa animuje się sprężyną z lekkim odbiciem (`IslandViewModel.animation`). Przyciski na wyspie używają `.buttonStyle(.island(size:))`: duży obszar kliknięcia, podświetlenie pod kursorem, sprężyste wciśnięcie. Akcja, której wynik przychodzi z opóźnieniem (np. pauza w odtwarzaczu), powinna od razu zmienić stan w module, jak `MusicModule.pendingState`.
 
+Panel leży w stałej przestrzeni SkyLight nad biurkami (`Window/IslandSpace.swift`), więc nie odjeżdża z pulpitem przy przełączaniu biurek. Na biurku aplikacji pełnoekranowej (film, YouTube, Netflix) wyspa znika (ustawienie „Ukrywaj na pełnym ekranie”), z wyjątkiem paska głośności i jasności.
+
 Kliknięcia przechodzą do aplikacji pod spodem, dopóki kursor nie jest nad kształtem wyspy. Kontroler przełącza wtedy `ignoresMouseEvents`.
 
 ### Wybór aktywności (`ActivityQueue`)
