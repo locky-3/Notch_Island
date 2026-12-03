@@ -1,0 +1,9 @@
+# XcodeGen generuje projekt z project.yml
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+.build/
+.swiftpm/
+.DS_Store
