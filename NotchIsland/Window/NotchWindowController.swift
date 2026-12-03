@@ -17,7 +17,7 @@ final class NotchWindowController {
 
     init() {
         panel = NotchPanel(contentRect: CGRect(origin: .zero, size: Self.panelSize))
-        let hosting = NSHostingView(rootView: IslandView(model: model))
+        let hosting = FirstMouseHostingView(rootView: IslandView(model: model))
         hosting.sizingOptions = []
         panel.contentView = hosting
     }
@@ -34,12 +34,15 @@ final class NotchWindowController {
             MainActor.assumeIsolated { self?.updateLayout() }
         }
 
+        model.setModules(ModuleRegistry.makeModules())
+
         let tracker = MouseTracker { [weak self] point in self?.mouseMoved(to: point) }
         tracker.start()
         mouseTracker = tracker
     }
 
     func stop() {
+        model.stopModules()
         mouseTracker?.stop()
         mouseTracker = nil
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
@@ -71,4 +74,9 @@ final class NotchWindowController {
         }
         model.setHovering(inside)
     }
+}
+
+/// Panel nigdy nie staje się kluczowy, więc pierwsze kliknięcie musi od razu trafiać do przycisków.
+private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

@@ -1,0 +1,11 @@
+/// Lista modułów wyspy. Rejestracja modułu = jedna linia `modules.append(...)`.
+@MainActor
+enum ModuleRegistry {
+    static func makeModules() -> [any IslandModule] {
+        var modules: [any IslandModule] = []
+        #if DEBUG
+        modules.append(DemoModule())
+        #endif
+        return modules
+    }
+}
