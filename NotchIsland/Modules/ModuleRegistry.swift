@@ -12,6 +12,7 @@ enum ModuleRegistry {
         modules.append(CalendarModule())
         modules.append(TimerModule())
         modules.append(ShelfModule())
+        modules.append(MonitorModule())
         return modules
     }
 }

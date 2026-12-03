@@ -168,7 +168,7 @@ Modules/Shelf/ShelfModule:
 Przetestuj ręcznie z Finderem, Safari (obraz) i pulpitem.
 ```
 
-### [ ] 3.2 · Codex · zależy od: 2.6
+### [x] 3.2 · Codex · zależy od: 2.6
 ```
 SystemStatsService (próbkowanie co 2 s, tylko gdy moduł widoczny albo ma aktywny alert):
 CPU z host_processor_info (różnica tików), RAM z host_statistics64 (active + wired +
