@@ -21,6 +21,13 @@ protocol IslandModule: AnyObject {
     // Włączenie i kolejność (= priorytet przy remisie aktywności) ustawia użytkownik;
     // trzyma je `SettingsStore`, nie moduł.
 
+    /// Uprawnienia systemowe potrzebne modułowi. Ustawienia pokazują ich stan, a przy
+    /// włączaniu modułu najpierw wyjaśniają, po co są, i dopiero wtedy proszą system.
+    var permissions: [AppPermission] { get }
+    /// Czy moduł jest włączony przy pierwszym uruchomieniu. Domyślnie: tylko gdy nie potrzebuje
+    /// uprawnień — o zgody pytamy dopiero, gdy użytkownik sam włączy moduł.
+    var isEnabledByDefault: Bool { get }
+
     /// Strumień aktywności. View model czyta go przez cały czas życia modułu,
     /// więc musi to być zawsze ten sam strumień (np. `ActivityChannel.updates`).
     var activityUpdates: AsyncStream<ActivityUpdate> { get }
@@ -41,6 +48,8 @@ protocol IslandModule: AnyObject {
 
 extension IslandModule {
     var systemImage: String { "square.grid.2x2" }
+    var permissions: [AppPermission] { [] }
+    var isEnabledByDefault: Bool { permissions.isEmpty }
 
     func anyCompactLeading(for activity: Activity) -> AnyView { AnyView(compactLeading(for: activity)) }
     func anyCompactTrailing(for activity: Activity) -> AnyView { AnyView(compactTrailing(for: activity)) }

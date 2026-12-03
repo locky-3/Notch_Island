@@ -6,6 +6,10 @@ final class MusicModule: IslandModule {
     let id = "music"
     let name = "Muzyka"
     let systemImage = "music.note"
+    /// AppleScript (zapas, gdy MediaRemote nie działa). Moduł działa bez tej zgody, więc jest
+    /// włączony od początku; system zapyta przy pierwszym sterowaniu Spotify albo Muzyką.
+    let permissions: [AppPermission] = [.automation]
+    let isEnabledByDefault = true
 
     let provider: any NowPlayingProvider
     var track: NowPlayingTrack? { provider.currentTrack }

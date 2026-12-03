@@ -88,7 +88,10 @@ final class IslandViewModel {
         stopModules()
         modules = newModules
         settings.registerModules(newModules.map {
-            SettingsStore.ModuleDescriptor(id: $0.id, name: $0.name, systemImage: $0.systemImage)
+            SettingsStore.ModuleDescriptor(
+                id: $0.id, name: $0.name, systemImage: $0.systemImage,
+                permissions: $0.permissions, isEnabledByDefault: $0.isEnabledByDefault
+            )
         })
         observeSettings()
         for module in newModules {

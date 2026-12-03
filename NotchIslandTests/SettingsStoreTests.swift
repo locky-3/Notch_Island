@@ -32,7 +32,6 @@ struct SettingsStoreTests {
         #expect(store.hoverDelayMilliseconds == 150)
         #expect(store.hoverDelay == .milliseconds(150))
         #expect(store.showOnScreensWithoutNotch)
-        #expect(!store.launchAtLogin)
         #expect(store.nowPlayingSourceMode == .auto)
         #expect(store.isModuleEnabled("anything"))
     }

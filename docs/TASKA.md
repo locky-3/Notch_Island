@@ -188,7 +188,7 @@ WeatherModule: compact = ikona + temperatura, expanded = 6 kolumn godzinowych.
 Testy dekodowania JSON z fixture. Zarejestruj moduł w ModuleRegistry.swift.
 ```
 
-### [ ] 3.4 · Claude Code · zależy od: 2.6
+### [x] 3.4 · Claude Code · zależy od: 2.6
 ```
 Dodaj start przy logowaniu przez SMAppService.mainApp z przełącznikiem w Ustawieniach.
 Zrób wspólny onboarding uprawnień: przy włączaniu modułu, który potrzebuje uprawnienia

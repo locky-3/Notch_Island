@@ -39,7 +39,7 @@ Aktywność czasowa znika sama, a jej ponowne zgłoszenie z tym samym kluczem li
 `SettingsStore.shared` (`@Observable`, zapis w `UserDefaults`) jest jedynym miejscem, z którego wyspa i moduły czytają ustawienia. Moduł nie sięga do `UserDefaults` sam.
 
 - **Moduły:** `IslandViewModel.setModules` rejestruje moduły w store. Kolejność z listy (przeciąganie) wyznacza priorytet przy remisie aktywności. Wyłączenie modułu działa od razu: view model obserwuje store, woła `stop()` i usuwa aktywności modułu. Ponowne włączenie woła `start()`.
-- **Ogólne:** opóźnienie hovera (0–600 ms) oraz ukrywanie pigułki na ekranach bez notcha (`NotchWindowController`). Start przy logowaniu jest na razie tylko zapamiętywany (zadanie 3.4).
+- **Ogólne:** opóźnienie hovera (0–600 ms) oraz ukrywanie pigułki na ekranach bez notcha (`NotchWindowController`). Start przy logowaniu (`LaunchAtLogin`, `SMAppService.mainApp`) bierze stan z systemu, nie z `UserDefaults`.
 - **Muzyka:** `nowPlayingSourceMode`; `FallbackNowPlayingProvider` przełącza się po zmianie od razu.
 - **Nowe ustawienie modułu:** dodaj właściwość w `SettingsStore` (z `didSet` zapisującym do `defaults`) i kontrolkę w `SettingsView`. W testach używaj `SettingsStore(defaults:)` z osobnym `UserDefaults`.
 
@@ -135,7 +135,11 @@ Przykład: moduł `Battery`. Pełny działający wzór to `Modules/Demo/DemoModu
    modules.append(BatteryModule())
    ```
 
-4. **Uprawnienia i Info.plist**: klucze `NS…UsageDescription` dodaje się w `project.yml` (`targets.NotchIsland.info.properties`), nie w `Info.plist`. O uprawnienie proś dopiero w `start()`.
+4. **Uprawnienia**: zadeklaruj je w module, np. `let permissions: [AppPermission] = [.calendars, .reminders]`. Taki moduł startuje wyłączony. Gdy użytkownik go włączy w Ustawieniach → Moduły, pojawia się wyjaśnienie (`AppPermission.explanation`), potem systemowe pytanie, a na końcu `start()`. Stan zgód jest widoczny przy module.
+   - Klucze `NS…UsageDescription` dodaje się w `project.yml` (`targets.NotchIsland.info.properties`), nie w `Info.plist`. Bez klucza status to `.unavailable` i o zgodę nie pytamy, bo EventKit zamknąłby aplikację.
+   - W `start()` nie proś o zgodę drugi raz. Jeśli jej brakuje, moduł ma działać w ograniczonym zakresie albo nic nie pokazywać.
+   - Moduł działający też bez zgody (np. Muzyka, gdzie AppleScript jest tylko zapasem) ustawia `isEnabledByDefault = true`.
+   - Oczekiwane deklaracje: HUD `[.accessibility]`, Kalendarz `[.calendars, .reminders]`, Pogoda `[.location]` (tylko gdy nie wpisano miasta).
 
 5. **Projekt i weryfikacja**:
 

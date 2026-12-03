@@ -13,12 +13,13 @@ final class SettingsStore {
         let id: String
         let name: String
         let systemImage: String
+        var permissions: [AppPermission] = []
+        var isEnabledByDefault = true
     }
 
     enum Key {
         static let hoverDelay = "hoverDelayMilliseconds"
         static let showOnScreensWithoutNotch = "showOnScreensWithoutNotch"
-        static let launchAtLogin = "launchAtLogin"
         static let moduleOrder = "moduleOrder"
         static let disabledModules = "disabledModules"
         static let nowPlayingSourceMode = NowPlayingSourceMode.defaultsKey
@@ -45,11 +46,6 @@ final class SettingsStore {
         didSet { defaults.set(showOnScreensWithoutNotch, forKey: Key.showOnScreensWithoutNotch) }
     }
 
-    /// Start przy logowaniu. Na razie tylko zapamiętywany; działanie dodaje zadanie 3.4.
-    var launchAtLogin: Bool {
-        didSet { defaults.set(launchAtLogin, forKey: Key.launchAtLogin) }
-    }
-
     // MARK: Muzyka
 
     var nowPlayingSourceMode: NowPlayingSourceMode {
@@ -72,18 +68,21 @@ final class SettingsStore {
         self.defaults = defaults
         hoverDelayMilliseconds = defaults.object(forKey: Key.hoverDelay) as? Int ?? 150
         showOnScreensWithoutNotch = defaults.object(forKey: Key.showOnScreensWithoutNotch) as? Bool ?? true
-        launchAtLogin = defaults.bool(forKey: Key.launchAtLogin)
         nowPlayingSourceMode = NowPlayingSourceMode.current(in: defaults)
         moduleOrder = defaults.stringArray(forKey: Key.moduleOrder) ?? []
         disabledModuleIDs = Set(defaults.stringArray(forKey: Key.disabledModules) ?? [])
     }
 
     /// Ustawia listę dostępnych modułów. Nowe (spoza zapisanej kolejności) trafiają na koniec,
-    /// w kolejności rejestracji.
+    /// w kolejności rejestracji; nowe moduły wymagające uprawnień startują wyłączone.
     func registerModules(_ descriptors: [ModuleDescriptor]) {
         let known = Set(moduleOrder)
-        let added = descriptors.map(\.id).filter { !known.contains($0) }
-        if !added.isEmpty { moduleOrder += added }
+        let added = descriptors.filter { !known.contains($0.id) }
+        if !added.isEmpty {
+            moduleOrder += added.map(\.id)
+            let disabledByDefault = added.filter { !$0.isEnabledByDefault }.map(\.id)
+            if !disabledByDefault.isEmpty { disabledModuleIDs.formUnion(disabledByDefault) }
+        }
         let rank = Dictionary(moduleOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         modules = descriptors.sorted { (rank[$0.id] ?? .max) < (rank[$1.id] ?? .max) }
     }
