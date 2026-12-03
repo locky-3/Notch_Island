@@ -196,7 +196,7 @@ Zrób wspólny onboarding uprawnień: przy włączaniu modułu, który potrzebuj
 wtedy poproś system o zgodę. Stan uprawnień widoczny w Ustawieniach → Moduły.
 ```
 
-### [ ] 3.5 · Codex · zależy od: 3.1, 3.2, 3.3, 3.4
+### [x] 3.5 · Codex · zależy od: 3.1, 3.2, 3.3, 3.4
 ```
 Przygotuj wydanie open source:
 - scripts/build-release.sh: xcodebuild archive + export (podpis ad-hoc "-")

@@ -1,0 +1,18 @@
+name: Propozycja funkcji
+description: Zaproponuj zmianę w NotchIsland.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Scenariusz użycia
+      description: Co chcesz osiągnąć i kiedy przydałaby się ta zmiana?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proponowane zachowanie
+      description: Opisz, jak funkcja powinna wyglądać lub działać na wyspie.
+    validations:
+      required: true

@@ -1,0 +1,30 @@
+name: Błąd
+description: Zgłoś problem z NotchIsland.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Wersja NotchIsland i macOS
+      placeholder: np. NotchIsland 1.0.0, macOS 15.6
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Model Maca i używane ekrany
+      placeholder: np. MacBook Pro M3 z notchem i zewnętrzny monitor
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Kroki odtworzenia
+      description: Podaj moduł, istotne ustawienia oraz kroki prowadzące do problemu.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Wynik i oczekiwane zachowanie
+      description: Opisz, co się stało i co powinno się wydarzyć. Możesz dołączyć zrzut ekranu lub fragment logu bez danych osobowych.
+    validations:
+      required: true
