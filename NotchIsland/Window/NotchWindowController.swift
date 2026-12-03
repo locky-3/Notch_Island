@@ -8,6 +8,8 @@ final class NotchWindowController {
     /// Rozmiar panelu: mieści rozwiniętą wyspę razem z zapasem na sprężynową animację.
     static let panelSize = CGSize(width: 640, height: 260)
 
+    let model = IslandViewModel()
+
     private let panel: NotchPanel
     private var geometry: NotchGeometry?
     private var mouseTracker: MouseTracker?
@@ -15,7 +17,7 @@ final class NotchWindowController {
 
     init() {
         panel = NotchPanel(contentRect: CGRect(origin: .zero, size: Self.panelSize))
-        let hosting = NSHostingView(rootView: NotchPlaceholderView(controller: self))
+        let hosting = NSHostingView(rootView: IslandView(model: model))
         hosting.sizingOptions = []
         panel.contentView = hosting
     }
@@ -45,8 +47,6 @@ final class NotchWindowController {
         panel.orderOut(nil)
     }
 
-    fileprivate var notchSize: CGSize { geometry?.notchRect.size ?? NotchGeometry.virtualPillSize }
-
     private func updateLayout() {
         guard let screen = NotchGeometry.preferredScreen() else {
             panel.orderOut(nil)
@@ -54,27 +54,21 @@ final class NotchWindowController {
         }
         let geometry = NotchGeometry(screen: screen)
         self.geometry = geometry
+        model.updateGeometry(geometry)
         panel.setFrame(geometry.topCenteredRect(size: Self.panelSize), display: true)
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
     private func mouseMoved(to point: NSPoint) {
         guard let geometry else { return }
-        let interactive = geometry.notchRect.contains(point)
-        if panel.ignoresMouseEvents == interactive {
-            panel.ignoresMouseEvents = !interactive
+        // Obszar sięga 1 pt ponad ekran: kursor dociśnięty do górnej krawędzi ma y == maxY,
+        // a CGRect.contains nie obejmuje górnej krawędzi.
+        var area = geometry.topCenteredRect(size: model.shapeSize)
+        area.size.height += 1
+        let inside = area.contains(point)
+        if panel.ignoresMouseEvents == inside {
+            panel.ignoresMouseEvents = !inside
         }
-    }
-}
-
-/// Tymczasowa zawartość panelu: czarny prostokąt w miejscu notcha.
-private struct NotchPlaceholderView: View {
-    let controller: NotchWindowController
-
-    var body: some View {
-        Rectangle()
-            .fill(.black)
-            .frame(width: controller.notchSize.width, height: controller.notchSize.height)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        model.setHovering(inside)
     }
 }
