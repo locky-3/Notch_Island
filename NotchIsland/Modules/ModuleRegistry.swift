@@ -6,6 +6,7 @@ enum ModuleRegistry {
         #if DEBUG
         modules.append(DemoModule())
         #endif
+        modules.append(BatteryModule())
         return modules
     }
 }

@@ -73,7 +73,7 @@ Dane bierz z NowPlayingProvider (wstrzyknięty protokół, mock do podglądów).
 Zarejestruj moduł jedną linią w ModuleRegistry.swift.
 ```
 
-### [ ] 1.8 · Codex · zależy od: 1.1–1.4
+### [x] 1.8 · Codex · zależy od: 1.1–1.4
 ```
 PowerService: IOKit IOPSNotificationCreateRunLoopSource, wystawia @Observable stan
 (procent, ładowanie, podłączony zasilacz, czas do pełna).
