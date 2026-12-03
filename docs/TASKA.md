@@ -133,7 +133,7 @@ Pomijaj wydarzenia całodniowe w alertach. Testy wyboru „następnego wydarzeni
 Zarejestruj moduł w ModuleRegistry.swift.
 ```
 
-### [ ] 2.5 · Codex · zależy od: 1.7, 1.8
+### [x] 2.5 · Codex · zależy od: 1.7, 1.8
 ```
 TimerModule: timer własny + Pomodoro (25/5, co 4. przerwa 15, wartości edytowalne).
 Stan przeżywa zwinięcie wyspy; liczony z dat, nie z tików.

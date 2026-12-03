@@ -26,7 +26,11 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>NotchIsland potrzebuje dostępu do Spotify i Muzyki, aby wyświetlać i sterować odtwarzaniem.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>NotchIsland pokazuje dzisiejsze wydarzenia i odlicza czas do spotkań.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>NotchIsland pokazuje niezakończone przypomnienia i pozwala je odhaczać.</string>
 </dict>
 </plist>
