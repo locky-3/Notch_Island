@@ -34,7 +34,7 @@ Rób po kolei, po każdym kroku build i commit.
 Na koniec opisz w docs/ARCHITECTURE.md, jak dodać nowy moduł.
 ```
 
-### [ ] 1.5 · Codex · zależy od: 1.1–1.4
+### [x] 1.5 · Codex · zależy od: 1.1–1.4
 ```
 W Services/NowPlaying/ jest (albo utwórz) protokół NowPlayingProvider. Zaimplementuj
 AppleScriptNowPlayingProvider dla Spotify (com.spotify.client) i Apple Music (com.apple.Music):

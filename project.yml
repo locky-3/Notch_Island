@@ -28,11 +28,13 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
+        NSAppleEventsUsageDescription: NotchIsland potrzebuje dostępu do Spotify i Muzyki, aby wyświetlać i sterować odtwarzaniem.
         NSHumanReadableCopyright: "MIT License"
     entitlements:
       path: NotchIsland/Resources/NotchIsland.entitlements
       properties:
         com.apple.security.app-sandbox: false
+        com.apple.security.automation.apple-events: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.notchisland.NotchIsland
