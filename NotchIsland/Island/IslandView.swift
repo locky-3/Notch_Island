@@ -15,6 +15,9 @@ struct IslandView: View {
         }
         .frame(width: model.shapeSize.width, height: height)
         .clipShape(IslandShape(topCornerRadius: model.topCornerRadius, bottomCornerRadius: model.bottomCornerRadius))
+        // Wyspa jest zawsze czarna: widoki modułów (compact i expanded) rysujemy w ciemnym schemacie,
+        // niezależnie od wyglądu systemu.
+        .environment(\.colorScheme, .dark)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -85,6 +88,5 @@ private struct ExpandedIslandContent: View {
         }
         .padding(.horizontal, IslandMetrics.expandedPadding)
         .padding(.bottom, 14)
-        .environment(\.colorScheme, .dark)
     }
 }

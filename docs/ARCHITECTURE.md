@@ -98,7 +98,7 @@ Przykład: moduł `Battery`. Pełny działający wzór to `Modules/Demo/DemoModu
    - `activity.key` mówi, którą aktywność rysujesz (np. `"charging"` albo `"lowBattery"`).
    - Ciągłą aktywność kończysz przez `activities.end("key")`, a wszystkie naraz przez `activities.endAll()`.
    - Pola compact mają szerokość `IslandMetrics.compactSideWidth` i wysokość notcha. Widok expanded dostaje obszar pod notchem z gotowymi marginesami.
-   - Wyspa jest zawsze czarna, a widoki expanded działają w `colorScheme` `.dark`.
+   - Wyspa jest zawsze czarna: widoki compact i expanded działają w `colorScheme` `.dark`, więc `.primary` jest jasne.
    - Dodaj `#Preview` dla widoków z mockiem serwisu.
 
 3. **Rejestracja**: jedna linia w `Modules/ModuleRegistry.swift`:
