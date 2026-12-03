@@ -11,16 +11,14 @@ final class MusicModule: IslandModule {
     let permissions: [AppPermission] = [.automation]
     let isEnabledByDefault = true
 
-    static let soundKey = "sound"
-    /// Dłuższe niż to „utwory” to muzyka; krótsze to dźwięki powiadomień z przeglądarki
-    /// (np. Messenger), które macOS też zgłasza jako odtwarzanie.
+    /// Dłuższe niż to „utwory” to muzyka albo wideo (np. YouTube); krótsze to dźwięki
+    /// powiadomień z przeglądarki (np. Messenger), które macOS też zgłasza jako odtwarzanie.
+    /// Te wyspa pomija.
     static let notificationSoundLimit: TimeInterval = 10
 
     let provider: any NowPlayingProvider
     /// Ostatni prawdziwy utwór (bez dźwięków powiadomień).
     private(set) var track: NowPlayingTrack?
-    /// Dźwięk powiadomienia pokazywany przez chwilę zamiast odtwarzacza.
-    private(set) var sound: NowPlayingTrack?
 
     /// Stan po kliknięciu, zanim odtwarzacz go potwierdzi (adapter odpowiada po ok. 0,3 s).
     /// Dzięki temu przycisk reaguje od razu.
@@ -31,7 +29,6 @@ final class MusicModule: IslandModule {
     var isPlaying: Bool { (pendingState ?? track?.state) == .playing }
 
     @ObservationIgnored private var pendingTask: Task<Void, Never>?
-    @ObservationIgnored private var soundTask: Task<Void, Never>?
 
     @ObservationIgnored private let activities = ActivityChannel(moduleID: "music")
     @ObservationIgnored private var observationID: UUID?
@@ -59,8 +56,6 @@ final class MusicModule: IslandModule {
         wasPlaying = false
         pendingTask?.cancel()
         pendingState = nil
-        soundTask?.cancel()
-        sound = nil
         track = nil
         provider.stop()
         activities.endAll()
@@ -75,10 +70,7 @@ final class MusicModule: IslandModule {
             Task { @MainActor in self?.observeTrack(id: id) }
         }
 
-        if let track, Self.isNotificationSound(track) {
-            showSound(track)
-            return
-        }
+        if let track, Self.isNotificationSound(track) { return }
         self.track = track
         if let pendingState, track?.state == pendingState { self.pendingState = nil }
 
@@ -107,24 +99,6 @@ final class MusicModule: IslandModule {
         track.duration > 0 && track.duration < notificationSoundLimit
     }
 
-    /// Krótka pigułka powiadomienia; odtwarzacz i jego aktywność zostają bez zmian.
-    private func showSound(_ newSound: NowPlayingTrack) {
-        guard sound.map(MusicTrackIdentity.init) != MusicTrackIdentity(newSound) else { return }
-        sound = newSound
-        activities.show(Self.soundKey, priority: .medium, lifetime: .timed(.seconds(2.5)))
-        soundTask?.cancel()
-        soundTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2.5))
-            guard !Task.isCancelled else { return }
-            self?.sound = nil
-        }
-    }
-
-    /// Tytuł karty bez licznika nieprzeczytanych, np. „(6) Messenger” → „Messenger”.
-    static func displayTitle(_ title: String) -> String {
-        title.replacing(/^\(\d+\)\s*/, with: "")
-    }
-
     // MARK: Sterowanie
 
     func togglePlayPause() {
@@ -145,51 +119,20 @@ final class MusicModule: IslandModule {
 
     // MARK: Widoki
 
-    func compactWidth(for activity: Activity) -> CGFloat {
-        activity.key == Self.soundKey ? 110 : IslandMetrics.compactSideWidth
-    }
-
-    var expandedSize: CGSize {
-        sound == nil
-            ? CGSize(width: IslandMetrics.expandedMinWidth, height: IslandMetrics.expandedContentHeight)
-            : CGSize(width: 320, height: 66)
-    }
-
     func compactLeading(for activity: Activity) -> some View {
-        let shown = activity.key == Self.soundKey ? sound : track
-        return MusicArtwork(artwork: shown?.artwork, size: 22)
+        MusicArtwork(artwork: track?.artwork, size: 22)
             .equatable()
-            .id(shown.map(MusicTrackIdentity.init))
+            .id(track.map(MusicTrackIdentity.init))
             .padding(.leading, 6)
     }
 
-    @ViewBuilder
     func compactTrailing(for activity: Activity) -> some View {
-        if activity.key == Self.soundKey, let sound {
-            Text(Self.displayTitle(sound.title))
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(1)
-                .padding(.trailing, 8)
-        } else {
-            MusicVisualizer(isPlaying: isPlaying, tint: tint)
-                .padding(.trailing, 8)
-        }
+        MusicVisualizer(isPlaying: isPlaying, tint: tint)
+            .padding(.trailing, 8)
     }
 
-    @ViewBuilder
     func expandedView() -> some View {
-        if let sound {
-            HStack(spacing: 12) {
-                MusicArtwork(artwork: sound.artwork, size: 40).equatable()
-                Text(Self.displayTitle(sound.title))
-                    .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .frame(maxHeight: .infinity)
-        } else {
-            MusicExpandedView(module: self)
-        }
+        MusicExpandedView(module: self)
     }
 }
 

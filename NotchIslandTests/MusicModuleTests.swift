@@ -46,7 +46,7 @@ struct NotificationSoundTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func shortSoundShowsBriefPillAndKeepsMusic() async {
+    func notificationSoundIsIgnored() async {
         let song = item("Going to Babble On", duration: 240)
         let provider = MockNowPlayingProvider(currentTrack: song)
         let module = MusicModule(provider: provider)
@@ -56,21 +56,16 @@ struct NotificationSoundTests {
         _ = await updates.next()   // playing
 
         provider.currentTrack = item("(6) Messenger | Facebook", duration: 1)
-        guard case .show(let alert)? = await updates.next() else { Issue.record("brak powiadomienia"); return }
-        #expect(alert.key == MusicModule.soundKey)
-        #expect(alert.lifetime == .timed(.seconds(2.5)))
-        #expect(module.track == song)   // odtwarzacz zostaje przy utworze
-        #expect(module.sound?.title == "(6) Messenger | Facebook")
-        #expect(module.expandedSize.height < IslandMetrics.expandedContentHeight)
-        #expect(module.compactWidth(for: alert) > IslandMetrics.compactSideWidth)
+        await Task.yield()
+        #expect(module.track == song)   // brak pigułki, odtwarzacz zostaje przy utworze
+        provider.currentTrack = item("YouTube", duration: 600, state: .paused)
+        #expect(await updates.next() == .show(Activity(moduleID: "music", key: "trackChanged", priority: .medium, lifetime: .timed(.seconds(2)))))
         module.stop()
     }
 
-    @Test func classifiesAndCleansTitles() {
+    @Test func classifiesNotificationSounds() {
         #expect(MusicModule.isNotificationSound(item("ping", duration: 1)))
         #expect(!MusicModule.isNotificationSound(item("live", duration: 0)))   // stream bez długości
         #expect(!MusicModule.isNotificationSound(item("song", duration: 180)))
-        #expect(MusicModule.displayTitle("(6) Messenger | Facebook") == "Messenger | Facebook")
-        #expect(MusicModule.displayTitle("Messenger") == "Messenger")
     }
 }

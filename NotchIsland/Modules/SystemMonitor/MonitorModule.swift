@@ -125,16 +125,32 @@ final class MonitorModule: IslandModule {
         }
     }
 
+    func compactWidth(for activity: Activity) -> CGFloat {
+        activity.key == "highCPU" ? 56 : 46
+    }
+
+    var expandedSize: CGSize { CGSize(width: 420, height: 96) }
+
     func compactLeading(for activity: Activity) -> some View {
         Image(systemName: activity.key == "highCPU" ? "exclamationmark.triangle.fill" : "cpu")
-            .foregroundStyle(activity.key == "highCPU" ? .orange : .white)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(activity.key == "highCPU" ? .orange : .white.opacity(0.85))
+            .symbolEffect(.pulse, isActive: activity.key == "highCPU")
+            .padding(.leading, 8)
             .monitorVisible(self)
     }
 
     func compactTrailing(for activity: Activity) -> some View {
-        let percentage = readings.last?.cpu?.formatted(.percent.precision(.fractionLength(0)))
-        Text(percentage ?? "—")
-            .font(.caption2.weight(.semibold).monospacedDigit())
+        let cpu = readings.last?.cpu
+        let percentage = cpu?.formatted(.percent.precision(.fractionLength(0)))
+        return Text(percentage ?? "—")
+            .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+            .foregroundStyle((cpu ?? 0) > 0.8 ? .orange : .white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .contentTransition(.numericText())
+            .animation(.smooth(duration: 0.3), value: percentage)
+            .padding(.trailing, 8)
             .accessibilityLabel("Procesor: \(percentage ?? "brak danych")")
             .monitorVisible(self)
     }
