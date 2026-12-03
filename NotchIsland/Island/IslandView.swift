@@ -10,6 +10,12 @@ struct IslandView: View {
             IslandShape(topCornerRadius: model.topCornerRadius, bottomCornerRadius: model.bottomCornerRadius)
                 .fill(.black)
 
+            if model.isDropTargeted {
+                // Plik nad wyspą: obrys pokazuje, że można upuścić.
+                IslandShape(topCornerRadius: model.topCornerRadius, bottomCornerRadius: model.bottomCornerRadius)
+                    .stroke(.white.opacity(0.55), style: StrokeStyle(lineWidth: 3, dash: [6, 4]))
+            }
+
             content
                 .padding(.horizontal, model.topCornerRadius)
         }

@@ -8,6 +8,7 @@ enum ModuleRegistry {
         #endif
         modules.append(BatteryModule())
         modules.append(MusicModule())
+        modules.append(ShelfModule())
         return modules
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import SwiftUI
 
@@ -24,6 +25,10 @@ final class IslandViewModel {
     private(set) var notchSize = NotchGeometry.virtualPillSize
     private(set) var hasNotch = false
     private(set) var isExpanded = false
+    /// Użytkownik przeciąga plik w pobliżu notcha: wyspa jest strefą upuszczania.
+    private(set) var isFileDragNear = false
+    /// Przeciągany plik jest nad wyspą (podświetlenie).
+    var isDropTargeted = false
     /// Aktywność o najwyższym priorytecie; `nil` = nic do pokazania.
     private(set) var currentActivity: Activity?
     private(set) var modules: [any IslandModule] = []
@@ -45,7 +50,7 @@ final class IslandViewModel {
     }
 
     var state: IslandState {
-        if isExpanded { return .expanded }
+        if isExpanded || isFileDragNear { return .expanded }
         if currentActivity != nil { return .compact }
         return .collapsed
     }
@@ -67,6 +72,11 @@ final class IslandViewModel {
 
     var selectedModule: (any IslandModule)? {
         selectedModuleID.flatMap(module(withID:)) ?? enabledModules.first
+    }
+
+    /// Moduł przyjmujący upuszczane pliki (pierwszy włączony).
+    var dropTarget: (any IslandFileDropTarget)? {
+        enabledModules.lazy.compactMap { $0 as? any IslandFileDropTarget }.first
     }
 
     func module(withID id: String) -> (any IslandModule)? {
@@ -207,10 +217,40 @@ final class IslandViewModel {
         }
     }
 
+    /// Rozmiar kształtu po rozwinięciu (strefa upuszczania plików).
+    var expandedShapeSize: CGSize {
+        let width = max(IslandMetrics.expandedMinWidth, notchSize.width + 2 * IslandMetrics.compactSideWidth)
+        return CGSize(width: width + 2 * topCornerRadius, height: notchSize.height + IslandMetrics.expandedContentHeight)
+    }
+
     /// Rozmiar całego kształtu razem z uszami; ten obszar przechwytuje kursor.
     var shapeSize: CGSize {
         let body = bodySize
         return CGSize(width: body.width + 2 * topCornerRadius, height: body.height)
+    }
+
+    // MARK: Przeciąganie plików
+
+    /// Przeciągany plik zbliżył się do notcha albo się oddalił. Wyspa rozwija się na module
+    /// przyjmującym pliki; bez takiego modułu nic się nie dzieje.
+    func setFileDragNear(_ near: Bool) {
+        if near {
+            guard !isFileDragNear, let target = dropTarget else { return }
+            selectedModuleID = target.id
+            withAnimation(Self.animation) { isFileDragNear = true }
+        } else {
+            guard isFileDragNear else { return }
+            isDropTargeted = false
+            withAnimation(Self.animation) { isFileDragNear = false }
+        }
+    }
+
+    /// Upuszczenie na wyspę. `false`, gdy nie ma modułu przyjmującego pliki albo nic nie przyjął.
+    func acceptDrop(from pasteboard: NSPasteboard) -> Bool {
+        isDropTargeted = false
+        guard let target = dropTarget else { return false }
+        selectedModuleID = target.id
+        return target.acceptDrop(from: pasteboard)
     }
 
     // MARK: Hover

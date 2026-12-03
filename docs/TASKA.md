@@ -155,7 +155,7 @@ jego serwisy. Moduły czytają ustawienia tylko przez SettingsStore.
 
 ## Etap 3 — v0.3
 
-### [ ] 3.1 · Claude Code · zależy od: 2.1–2.2, 2.6
+### [x] 3.1 · Claude Code · zależy od: 2.1–2.2, 2.6
 ```
 Modules/Shelf/ShelfModule:
 - Gdy użytkownik przeciąga plik i kursor zbliży się do notcha (globalny monitor

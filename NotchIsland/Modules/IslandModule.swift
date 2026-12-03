@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Moduł wyspy (muzyka, bateria, timer…). Zmienia go tylko Claude Code — zob. CLAUDE.md.
@@ -44,6 +45,17 @@ extension IslandModule {
     func anyCompactLeading(for activity: Activity) -> AnyView { AnyView(compactLeading(for: activity)) }
     func anyCompactTrailing(for activity: Activity) -> AnyView { AnyView(compactTrailing(for: activity)) }
     func anyExpandedView() -> AnyView { AnyView(expandedView()) }
+}
+
+/// Moduł przyjmujący pliki upuszczone na wyspę (np. Półka). Gdy użytkownik przeciąga plik
+/// w pobliże notcha, wyspa rozwija się na pierwszym włączonym module z tym protokołem.
+@MainActor
+protocol IslandFileDropTarget: AnyObject {
+    var id: String { get }
+    /// Typy schowka, które moduł przyjmuje (do rozpoznania przeciągania i rejestracji okna).
+    static var acceptedDragTypes: [NSPasteboard.PasteboardType] { get }
+    /// Czyta upuszczone elementy. `false` = nic nie dało się przyjąć.
+    func acceptDrop(from pasteboard: NSPasteboard) -> Bool
 }
 
 /// Wygodne źródło `activityUpdates` dla modułu.

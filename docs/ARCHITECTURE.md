@@ -43,6 +43,13 @@ Aktywność czasowa znika sama, a jej ponowne zgłoszenie z tym samym kluczem li
 - **Muzyka:** `nowPlayingSourceMode`; `FallbackNowPlayingProvider` przełącza się po zmianie od razu.
 - **Nowe ustawienie modułu:** dodaj właściwość w `SettingsStore` (z `didSet` zapisującym do `defaults`) i kontrolkę w `SettingsView`. W testach używaj `SettingsStore(defaults:)` z osobnym `UserDefaults`.
 
+## Przeciąganie plików na wyspę (Półka)
+
+1. **Rozpoznanie przeciągania:** `FileDragMonitor` (`Window/`) słucha globalnie `leftMouseDown/Dragged/Up` i porównuje licznik zmian schowka `.drag`. Za przeciąganie plików uznaje tylko taki ruch, w którym schowek zmienił się podczas tego kliknięcia i zawiera typ przyjmowany przez moduł. Stara zawartość schowka się nie liczy.
+2. **Strefa upuszczania:** gdy kursor z plikiem podjedzie do notcha (±80×50 pt), `NotchWindowController` przestaje przepuszczać kliknięcia, a `IslandViewModel.setFileDragNear(true)` rozwija wyspę na module z protokołem `IslandFileDropTarget`. Po oddaleniu się (z marginesem 24 pt) albo po puszczeniu przycisku wyspa wraca.
+3. **Upuszczenie:** `IslandHostingView` przyjmuje je tylko nad kształtem wyspy i przekazuje schowek do `IslandFileDropTarget.acceptDrop(from:)`.
+4. **Półka:** `ShelfDropReader` czyta schowek w tej kolejności: adresy plików, potem file promises (np. obraz z Safari), potem sam obraz zapisany jako PNG. `ShelfStore` trzyma bookmarki (security-scoped, gdy system pozwala, inaczej zwykłe) w `~/Library/Application Support/NotchIsland/Shelf/shelf.json`, a pliki utworzone przez półkę w `Shelf/Files/`. Usunięcie z półki kasuje tylko te własne kopie.
+
 ## Muzyka: skąd biorą się dane
 
 `FallbackNowPlayingProvider` (`Services/NowPlaying/`) to provider, którego używa moduł Muzyka. Implementuje `NowPlayingProvider`, tak jak oba źródła pod spodem:
