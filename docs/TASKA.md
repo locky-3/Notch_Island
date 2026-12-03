@@ -111,7 +111,7 @@ Zbuduj Services/MediaKeys/:
 Kroki 1/16, z Shift+Option 1/64. Testy logiki kroków.
 ```
 
-### [ ] 2.3 · Codex · zależy od: 2.1–2.2
+### [x] 2.3 · Codex · zależy od: 2.1–2.2
 ```
 Modules/HUD/HUDModule: subskrybuje zdarzenia z MediaKeyService.
 Aktywność najwyższego priorytetu na 1,5 s (każda kolejna zmiana przedłuża).
