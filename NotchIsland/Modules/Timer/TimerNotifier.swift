@@ -36,8 +36,11 @@ final class SystemTimerNotifier: NSObject, TimerNotifying, UNUserNotificationCen
         Task { [center, authorization] in
             // Let an initial authorization prompt settle before re-reading settings.
             _ = await authorization?.value
-            let settings = await center.notificationSettings()
-            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+            // Wersja z callbackiem: `UNNotificationSettings` nie jest `Sendable` w starszych SDK.
+            let status = await withCheckedContinuation { continuation in
+                center.getNotificationSettings { continuation.resume(returning: $0.authorizationStatus) }
+            }
+            guard status == .authorized || status == .provisional else {
                 return
             }
             do {

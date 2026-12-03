@@ -107,7 +107,6 @@ final class SystemPermissionChecker: PermissionChecking {
     nonisolated static let automationTargets = ["com.spotify.client", "com.apple.Music"]
 
     private let bundle: Bundle
-    private let eventStore = EKEventStore()
     private let location = LocationAuthorizer()
 
     init(bundle: Bundle = .main) {
@@ -141,9 +140,10 @@ final class SystemPermissionChecker: PermissionChecking {
                 NSWorkspace.shared.open(permission.settingsURL)
             }
         case .calendars:
-            _ = try? await eventStore.requestFullAccessToEvents()
+            // Osobny magazyn na każdą prośbę: zgoda dotyczy aplikacji, nie instancji.
+            _ = try? await EKEventStore().requestFullAccessToEvents()
         case .reminders:
-            _ = try? await eventStore.requestFullAccessToReminders()
+            _ = try? await EKEventStore().requestFullAccessToReminders()
         case .automation:
             // AEDeterminePermissionToAutomateTarget blokuje do odpowiedzi użytkownika.
             let result = await Task.detached { Self.automationStatus(askIfNeeded: true) }.value

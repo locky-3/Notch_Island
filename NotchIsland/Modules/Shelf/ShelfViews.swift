@@ -81,10 +81,24 @@ private struct ShelfThumbnail: View {
                     scale: NSScreen.main?.backingScaleFactor ?? 2,
                     representationTypes: .thumbnail
                 )
-                if let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) {
-                    thumbnail = representation.nsImage
+                if let image = await Self.thumbnail(for: request) {
+                    thumbnail = image.value
                 }
             }
+    }
+}
+
+extension ShelfThumbnail {
+    /// `NSImage` nie jest `Sendable`, a starsze SDK nie oznaczają tak wyniku Quick Looka.
+    /// Obraz tylko przekazujemy dalej, więc opakowanie jest bezpieczne.
+    struct SendableImage: @unchecked Sendable { let value: NSImage }
+
+    static func thumbnail(for request: QLThumbnailGenerator.Request) async -> SendableImage? {
+        await withCheckedContinuation { continuation in
+            QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { representation, _ in
+                continuation.resume(returning: representation.map { SendableImage(value: $0.nsImage) })
+            }
+        }
     }
 }
 
