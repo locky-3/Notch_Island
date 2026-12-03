@@ -57,9 +57,15 @@ private struct AccessibilityOnboardingView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Label("Kliknij „Otwórz Ustawienia systemowe”.", systemImage: "1.circle")
-                Label("Włącz przełącznik przy NotchIsland.", systemImage: "2.circle")
+                Label("Włącz przełącznik przy NotchIsland. Jeśli go nie ma, kliknij „Pokaż w Finderze” i przeciągnij aplikację na listę.", systemImage: "2.circle")
                 Label("Wróć tutaj — restart nie jest potrzebny.", systemImage: "3.circle")
             }
+            .fixedSize(horizontal: false, vertical: true)
+
+            Text("Przełącznik jest włączony, a okno dalej czeka? Po aktualizacji macOS traktuje NotchIsland jak nową aplikację. Zaznacz ją na liście, usuń przyciskiem „−” i przeciągnij ponownie z Findera.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 if permission.isTrusted {
@@ -71,6 +77,10 @@ private struct AccessibilityOnboardingView: View {
                 }
                 Spacer()
                 Button("Nie teraz", action: dismiss)
+                Button("Pokaż w Finderze") {
+                    NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+                }
+                .disabled(permission.isTrusted)
                 Button("Otwórz Ustawienia systemowe") {
                     permission.requestAccess()
                     permission.openSystemSettings()
@@ -80,7 +90,7 @@ private struct AccessibilityOnboardingView: View {
             }
         }
         .padding(24)
-        .frame(width: 480)
+        .frame(width: 560)
     }
 }
 
