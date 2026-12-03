@@ -10,7 +10,7 @@ struct NotchIslandApp: App {
         }
 
         Settings {
-            SettingsView()
+            SettingsView(settings: .shared)
         }
     }
 }

@@ -8,14 +8,20 @@ final class NotchWindowController {
     /// Rozmiar panelu: mieści rozwiniętą wyspę razem z zapasem na sprężynową animację.
     static let panelSize = CGSize(width: 640, height: 260)
 
-    let model = IslandViewModel()
+    let model: IslandViewModel
+    private let settings: SettingsStore
 
     private let panel: NotchPanel
     private var geometry: NotchGeometry?
     private var mouseTracker: MouseTracker?
     private var screenObserver: NSObjectProtocol?
 
-    init() {
+    /// Wyspa ukryta, bo ekran nie ma notcha, a ustawienia każą wtedy jej nie pokazywać.
+    private var isHiddenOnThisScreen = false
+
+    init(settings: SettingsStore = .shared) {
+        self.settings = settings
+        model = IslandViewModel(settings: settings)
         panel = NotchPanel(contentRect: CGRect(origin: .zero, size: Self.panelSize))
         let hosting = FirstMouseHostingView(rootView: IslandView(model: model))
         hosting.sizingOptions = []
@@ -35,6 +41,7 @@ final class NotchWindowController {
         }
 
         model.setModules(ModuleRegistry.makeModules())
+        observeSettings()
 
         let tracker = MouseTracker { [weak self] point in self?.mouseMoved(to: point) }
         tracker.start()
@@ -59,11 +66,30 @@ final class NotchWindowController {
         self.geometry = geometry
         model.updateGeometry(geometry)
         panel.setFrame(geometry.topCenteredRect(size: Self.panelSize), display: true)
-        if !panel.isVisible { panel.orderFrontRegardless() }
+
+        isHiddenOnThisScreen = !geometry.hasNotch && !settings.showOnScreensWithoutNotch
+        if isHiddenOnThisScreen {
+            panel.ignoresMouseEvents = true
+            model.setHovering(false)
+            panel.orderOut(nil)
+        } else if !panel.isVisible {
+            panel.orderFrontRegardless()
+        }
+    }
+
+    private func observeSettings() {
+        withObservationTracking {
+            _ = settings.showOnScreensWithoutNotch
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.updateLayout()
+                self?.observeSettings()
+            }
+        }
     }
 
     private func mouseMoved(to point: NSPoint) {
-        guard let geometry else { return }
+        guard let geometry, !isHiddenOnThisScreen else { return }
         // Obszar sięga 1 pt ponad ekran: kursor dociśnięty do górnej krawędzi ma y == maxY,
         // a CGRect.contains nie obejmuje górnej krawędzi.
         var area = geometry.topCenteredRect(size: model.shapeSize)

@@ -17,17 +17,14 @@ protocol IslandModule: AnyObject {
     var name: String { get }
     /// SF Symbol modułu (zakładki w stanie expanded, ustawienia).
     var systemImage: String { get }
-    /// Priorytet modułu: rozstrzyga remis między aktywnościami o tym samym priorytecie.
-    /// Wyższy wygrywa.
-    var priority: Int { get }
-    /// Wyłączony moduł nie jest uruchamiany i nie pojawia się na wyspie.
-    var isEnabled: Bool { get }
+    // Włączenie i kolejność (= priorytet przy remisie aktywności) ustawia użytkownik;
+    // trzyma je `SettingsStore`, nie moduł.
 
     /// Strumień aktywności. View model czyta go przez cały czas życia modułu,
     /// więc musi to być zawsze ten sam strumień (np. `ActivityChannel.updates`).
     var activityUpdates: AsyncStream<ActivityUpdate> { get }
 
-    /// Uruchom serwisy modułu. Wywoływane, gdy moduł jest włączony.
+    /// Uruchom serwisy modułu. Wywoływane, gdy moduł jest włączony w ustawieniach.
     /// Tu (a nie w `init`) proś o uprawnienia i startuj nasłuchiwanie.
     func start()
     /// Zatrzymaj serwisy i timery. Aktywności modułu znikają same.
@@ -43,8 +40,6 @@ protocol IslandModule: AnyObject {
 
 extension IslandModule {
     var systemImage: String { "square.grid.2x2" }
-    var priority: Int { 0 }
-    var isEnabled: Bool { true }
 
     func anyCompactLeading(for activity: Activity) -> AnyView { AnyView(compactLeading(for: activity)) }
     func anyCompactTrailing(for activity: Activity) -> AnyView { AnyView(compactTrailing(for: activity)) }

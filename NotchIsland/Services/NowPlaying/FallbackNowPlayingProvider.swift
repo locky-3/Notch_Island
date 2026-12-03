@@ -60,7 +60,7 @@ final class FallbackNowPlayingProvider: NowPlayingProvider {
     init(
         adapter: MediaRemoteAdapterProvider = MediaRemoteAdapterProvider(),
         appleScript: any NowPlayingProvider = AppleScriptNowPlayingProvider(),
-        mode: @escaping @MainActor () -> NowPlayingSourceMode = { NowPlayingSourceMode.current() },
+        mode: @escaping @MainActor () -> NowPlayingSourceMode = { SettingsStore.shared.nowPlayingSourceMode },
         firstDataTimeout: Duration = .seconds(5),
         maxCrashes: Int = 3
     ) {
@@ -154,7 +154,8 @@ final class FallbackNowPlayingProvider: NowPlayingProvider {
         appleScript.start()
     }
 
-    /// Zmiana „Auto / Tylko AppleScript” w ustawieniach działa od razu.
+    /// Zmiana „Auto / Tylko AppleScript” w ustawieniach działa od razu
+    /// (`SettingsStore` zapisuje ją w `UserDefaults`).
     private func observeSettings() {
         guard defaultsObserver == nil else { return }
         defaultsObserver = NotificationCenter.default.addObserver(

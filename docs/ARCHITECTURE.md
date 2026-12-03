@@ -15,6 +15,7 @@ Serwis (API systemu) → Moduł (IslandModule) → ActivityUpdate → IslandView
 | `Island/` | `IslandShape`, `IslandView`, `IslandViewModel`, `IslandMetrics`, `Activity`, `ActivityQueue` |
 | `Modules/` | `IslandModule.swift` (protokół + `ActivityChannel`), `ModuleRegistry.swift`, foldery modułów |
 | `Services/` | Serwisy systemowe: protokół + implementacja + mock |
+| `Settings/` | `SettingsStore` (ustawienia w `UserDefaults`), `SettingsView` (okno z zakładkami) |
 
 ### Stany wyspy
 
@@ -28,10 +29,19 @@ Kliknięcia przechodzą do aplikacji pod spodem, dopóki kursor nie jest nad ksz
 
 1. Wyższy `ActivityPriority`: `.highest` (HUD) > `.high` (alerty) > `.medium` (muzyka, spotkanie) > `.low` (timer, półka).
 2. Przy tym samym priorytecie aktywność czasowa (`.timed`) przed ciągłą (`.continuous`), czyli krótkie przerywają ciągłe.
-3. Wyższy `priority` modułu (później kolejność z ustawień).
+3. Moduł wyżej na liście w Ustawieniach → Moduły (`SettingsStore.modulePriority`).
 4. Nowsza.
 
 Aktywność czasowa znika sama, a jej ponowne zgłoszenie z tym samym kluczem liczy czas od nowa. Wtedy wraca ciągła aktywność o najwyższym priorytecie. View model trzyma tylko jeden timer, do najbliższego wygaśnięcia, i nie ma go wcale, gdy aktywności czasowych brak.
+
+## Ustawienia (`Settings/SettingsStore.swift`)
+
+`SettingsStore.shared` (`@Observable`, zapis w `UserDefaults`) jest jedynym miejscem, z którego wyspa i moduły czytają ustawienia. Moduł nie sięga do `UserDefaults` sam.
+
+- **Moduły:** `IslandViewModel.setModules` rejestruje moduły w store. Kolejność z listy (przeciąganie) wyznacza priorytet przy remisie aktywności. Wyłączenie modułu działa od razu: view model obserwuje store, woła `stop()` i usuwa aktywności modułu. Ponowne włączenie woła `start()`.
+- **Ogólne:** opóźnienie hovera (0–600 ms) oraz ukrywanie pigułki na ekranach bez notcha (`NotchWindowController`). Start przy logowaniu jest na razie tylko zapamiętywany (zadanie 3.4).
+- **Muzyka:** `nowPlayingSourceMode`; `FallbackNowPlayingProvider` przełącza się po zmianie od razu.
+- **Nowe ustawienie modułu:** dodaj właściwość w `SettingsStore` (z `didSet` zapisującym do `defaults`) i kontrolkę w `SettingsView`. W testach używaj `SettingsStore(defaults:)` z osobnym `UserDefaults`.
 
 ## Muzyka: skąd biorą się dane
 
@@ -75,8 +85,7 @@ Przykład: moduł `Battery`. Pełny działający wzór to `Modules/Demo/DemoModu
        let id = "battery"            // unikalny, stały
        let name = "Bateria"
        let systemImage = "battery.100percent"
-       var priority = 0              // remis między aktywnościami o tym samym priorytecie
-       var isEnabled = true
+       // Włączenie i kolejność ustawia użytkownik (SettingsStore), nie moduł.
 
        @ObservationIgnored private let activities = ActivityChannel(moduleID: "battery")
        var activityUpdates: AsyncStream<ActivityUpdate> { activities.updates }

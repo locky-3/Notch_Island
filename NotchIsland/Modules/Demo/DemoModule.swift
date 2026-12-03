@@ -13,8 +13,6 @@ final class DemoModule: IslandModule {
     let id = "demo"
     let name = "Demo"
     let systemImage = "sparkles"
-    var priority = 0
-    var isEnabled = true
 
     private(set) var showsIdleActivity = false
     @ObservationIgnored private let activities = ActivityChannel(moduleID: "demo")

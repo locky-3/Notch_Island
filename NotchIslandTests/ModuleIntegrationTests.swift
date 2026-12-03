@@ -20,7 +20,7 @@ struct ModuleIntegrationTests {
     }
 
     @Test func demoModuleShowsContinuousActivityAfterStart() async {
-        let model = IslandViewModel()
+        let model = IslandViewModel(settings: .ephemeral())
         let demo = DemoModule()
         model.setModules([demo])
 
@@ -31,7 +31,7 @@ struct ModuleIntegrationTests {
     }
 
     @Test func timedAlertInterruptsAndExpires() async {
-        let model = IslandViewModel()
+        let model = IslandViewModel(settings: .ephemeral())
         let demo = DemoModule()
         model.setModules([demo])
         #expect(await waitUntil { model.currentActivity?.key == DemoModule.idleKey })
@@ -43,7 +43,7 @@ struct ModuleIntegrationTests {
     }
 
     @Test func endingLastActivityCollapsesIsland() async {
-        let model = IslandViewModel()
+        let model = IslandViewModel(settings: .ephemeral())
         let demo = DemoModule()
         model.setModules([demo])
         #expect(await waitUntil { model.state == .compact })
@@ -54,14 +54,13 @@ struct ModuleIntegrationTests {
     }
 
     @Test func disablingModuleStopsItAndRemovesItsActivities() async {
-        let model = IslandViewModel()
+        let model = IslandViewModel(settings: .ephemeral())
         let demo = DemoModule()
         model.setModules([demo])
         #expect(await waitUntil { model.state == .compact })
 
-        demo.isEnabled = false
-        model.refreshEnabledModules()
-        #expect(model.state == .collapsed)
+        model.settings.setModule(demo.id, enabled: false)
+        #expect(await waitUntil { model.state == .collapsed })
         #expect(!demo.showsIdleActivity)
         #expect(model.enabledModules.isEmpty)
 
@@ -73,7 +72,7 @@ struct ModuleIntegrationTests {
     }
 
     @Test func expandingSelectsModuleOfCurrentActivity() async {
-        let model = IslandViewModel(hoverDelay: .zero)
+        let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 0))
         model.setModules([DemoModule()])
         #expect(await waitUntil { model.currentActivity != nil })
 
@@ -84,6 +83,32 @@ struct ModuleIntegrationTests {
 
         model.setHovering(false)
         #expect(model.state == .compact)
+        model.stopModules()
+    }
+
+    @Test func reenablingModuleStartsItAgain() async {
+        let model = IslandViewModel(settings: .ephemeral())
+        let demo = DemoModule()
+        model.setModules([demo])
+        #expect(await waitUntil { model.state == .compact })
+
+        model.settings.setModule(demo.id, enabled: false)
+        #expect(await waitUntil { model.state == .collapsed })
+        model.settings.setModule(demo.id, enabled: true)
+        #expect(await waitUntil { model.state == .compact && demo.showsIdleActivity })
+        model.stopModules()
+    }
+
+    @Test func moduleDisabledInSettingsIsNotStarted() async throws {
+        let settings = SettingsStore.ephemeral()
+        settings.setModule("demo", enabled: false)
+        let model = IslandViewModel(settings: settings)
+        let demo = DemoModule()
+        model.setModules([demo])
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(!demo.showsIdleActivity)
+        #expect(model.state == .collapsed)
+        #expect(settings.modules.map(\.id) == ["demo"])
         model.stopModules()
     }
 }

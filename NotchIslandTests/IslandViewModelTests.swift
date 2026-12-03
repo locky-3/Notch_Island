@@ -13,7 +13,7 @@ struct IslandViewModelTests {
     )
 
     @Test func collapsedIslandCoversNotchExactly() {
-        let model = IslandViewModel()
+        let model = IslandViewModel(settings: .ephemeral())
         model.updateGeometry(Self.notchedScreen)
         #expect(model.state == .collapsed)
         #expect(model.bodySize == CGSize(width: 185, height: 32))
@@ -21,7 +21,7 @@ struct IslandViewModelTests {
     }
 
     @Test func hoverExpandsAfterDelayAndCollapsesImmediately() async throws {
-        let model = IslandViewModel(hoverDelay: .milliseconds(20))
+        let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 20))
         model.setHovering(true)
         #expect(model.state == .collapsed)
         try await Task.sleep(for: .milliseconds(150))
@@ -31,7 +31,7 @@ struct IslandViewModelTests {
     }
 
     @Test func shortHoverDoesNotExpand() async throws {
-        let model = IslandViewModel(hoverDelay: .milliseconds(100))
+        let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 100))
         model.setHovering(true)
         try await Task.sleep(for: .milliseconds(20))
         model.setHovering(false)
@@ -40,7 +40,7 @@ struct IslandViewModelTests {
     }
 
     @Test func pillWithoutNotchHasNoEars() {
-        let model = IslandViewModel()
+        let model = IslandViewModel(settings: .ephemeral())
         model.updateGeometry(NotchGeometry(
             screenFrame: CGRect(x: 0, y: 0, width: 2560, height: 1440),
             safeAreaTop: 0,

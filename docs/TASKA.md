@@ -142,7 +142,7 @@ numer cyklu. Koniec: dźwięk systemowy + UNUserNotificationCenter + aktywność
 priorytetu na 5 s. Testy przejść stanów Pomodoro. Zarejestruj moduł w ModuleRegistry.swift.
 ```
 
-### [ ] 2.6 · Claude Code · zależy od: 1.7, 1.8
+### [x] 2.6 · Claude Code · zależy od: 1.7, 1.8
 ```
 SettingsStore (@Observable, UserDefaults) + okno Settings w SwiftUI:
 zakładki Ogólne (start przy logowaniu – placeholder, opóźnienie hovera, pokazuj na

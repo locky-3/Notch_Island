@@ -17,8 +17,8 @@ enum IslandState: Sendable, Equatable {
 final class IslandViewModel {
     static let animation = Animation.spring(response: 0.4, dampingFraction: 0.8)
 
-    /// Opóźnienie rozwinięcia po najechaniu kursorem.
-    @ObservationIgnored var hoverDelay: Duration
+    /// Włączenie i kolejność modułów, opóźnienie hovera.
+    let settings: SettingsStore
     @ObservationIgnored private let now: @MainActor () -> Date
 
     private(set) var notchSize = NotchGeometry.virtualPillSize
@@ -37,8 +37,10 @@ final class IslandViewModel {
     @ObservationIgnored private var isHovering = false
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
 
-    init(hoverDelay: Duration = .milliseconds(150), now: @escaping @MainActor () -> Date = Date.init) {
-        self.hoverDelay = hoverDelay
+    @ObservationIgnored private var isObservingSettings = false
+
+    init(settings: SettingsStore = .shared, now: @escaping @MainActor () -> Date = Date.init) {
+        self.settings = settings
         self.now = now
     }
 
@@ -50,9 +52,11 @@ final class IslandViewModel {
 
     // MARK: Moduły
 
-    /// Włączone moduły, od najważniejszego.
+    /// Włączone moduły w kolejności z ustawień (od najważniejszego).
     var enabledModules: [any IslandModule] {
-        modules.filter(\.isEnabled).sorted { $0.priority > $1.priority }
+        modules
+            .filter { settings.isModuleEnabled($0.id) }
+            .sorted { settings.modulePriority($0.id) > settings.modulePriority($1.id) }
     }
 
     /// Moduł, który zgłosił bieżącą aktywność.
@@ -73,6 +77,10 @@ final class IslandViewModel {
     func setModules(_ newModules: [any IslandModule]) {
         stopModules()
         modules = newModules
+        settings.registerModules(newModules.map {
+            SettingsStore.ModuleDescriptor(id: $0.id, name: $0.name, systemImage: $0.systemImage)
+        })
+        observeSettings()
         for module in newModules {
             let moduleID = module.id
             let updates = module.activityUpdates
@@ -85,21 +93,40 @@ final class IslandViewModel {
         refreshEnabledModules()
     }
 
-    /// Uruchamia moduły, które zostały włączone, i zatrzymuje wyłączone
-    /// (np. po zmianie w ustawieniach).
+    /// Uruchamia moduły, które zostały włączone, i zatrzymuje wyłączone.
+    /// Wołane samo po zmianie w `SettingsStore`.
     func refreshEnabledModules() {
         for module in modules {
             let isRunning = runningModuleIDs.contains(module.id)
-            if module.isEnabled, !isRunning {
+            let isEnabled = settings.isModuleEnabled(module.id)
+            if isEnabled, !isRunning {
                 runningModuleIDs.insert(module.id)
                 module.start()
-            } else if !module.isEnabled, isRunning {
+            } else if !isEnabled, isRunning {
                 runningModuleIDs.remove(module.id)
                 module.stop()
                 queue.endAll(moduleID: module.id)
             }
         }
         recompute()
+    }
+
+    /// Reaguje na włączenie, wyłączenie i zmianę kolejności modułów w ustawieniach.
+    private func observeSettings() {
+        guard !isObservingSettings else { return }
+        isObservingSettings = true
+        withObservationTracking {
+            _ = settings.disabledModuleIDs
+            _ = settings.modules
+        } onChange: { [weak self] in
+            // onChange przychodzi przed zapisem nowej wartości: czytamy ją w kolejnym kroku.
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isObservingSettings = false
+                self.refreshEnabledModules()
+                if !self.modules.isEmpty { self.observeSettings() }
+            }
+        }
     }
 
     /// Zatrzymuje wszystkie moduły i przestaje czytać ich strumienie.
@@ -129,8 +156,7 @@ final class IslandViewModel {
     private func recompute() {
         let date = now()
         queue.removeExpired(now: date)
-        let priorities = Dictionary(modules.map { ($0.id, $0.priority) }, uniquingKeysWith: { first, _ in first })
-        let next = queue.current(now: date) { priorities[$0] ?? 0 }
+        let next = queue.current(now: date) { settings.modulePriority($0) }
         if next != currentActivity {
             withAnimation(Self.animation) { currentActivity = next }
         }
@@ -198,7 +224,7 @@ final class IslandViewModel {
         hoverTask = nil
 
         if hovering {
-            hoverTask = Task { [weak self, hoverDelay] in
+            hoverTask = Task { [weak self, hoverDelay = settings.hoverDelay] in
                 try? await Task.sleep(for: hoverDelay)
                 guard let self, !Task.isCancelled, self.isHovering else { return }
                 self.setExpanded(true)
