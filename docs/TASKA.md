@@ -60,7 +60,7 @@ wywali się 3 razy, przełącza się na AppleScriptNowPlayingProvider i loguje p
 Dodaj przełącznik w ustawieniach: Auto / Tylko AppleScript.
 ```
 
-### [ ] 1.7 · Codex · zależy od: 1.5
+### [x] 1.7 · Codex · zależy od: 1.5
 ```
 Stwórz Modules/Music/MusicModule implementujący IslandModule.
 Dane bierz z NowPlayingProvider (wstrzyknięty protokół, mock do podglądów).
