@@ -17,6 +17,9 @@ struct SettingsView: View {
             Tab("Muzyka", systemImage: "music.note") {
                 MusicSettingsView(settings: settings)
             }
+            Tab("Pogoda", systemImage: "cloud.sun") {
+                WeatherSettingsView(settings: settings, permissions: permissions)
+            }
             Tab("O aplikacji", systemImage: "info.circle") {
                 AboutView()
             }

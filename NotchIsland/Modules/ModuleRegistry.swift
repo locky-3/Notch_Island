@@ -13,6 +13,7 @@ enum ModuleRegistry {
         modules.append(TimerModule())
         modules.append(ShelfModule())
         modules.append(MonitorModule())
+        modules.append(WeatherModule())
         return modules
     }
 }

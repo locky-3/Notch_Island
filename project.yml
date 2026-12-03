@@ -36,6 +36,8 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
+        NSLocationUsageDescription: NotchIsland używa przybliżonej lokalizacji do pobrania lokalnej prognozy z Open-Meteo.
+        NSLocationWhenInUseUsageDescription: NotchIsland używa przybliżonej lokalizacji do pobrania lokalnej prognozy z Open-Meteo.
         NSCalendarsFullAccessUsageDescription: NotchIsland pokazuje dzisiejsze wydarzenia i odlicza czas do spotkań.
         NSRemindersFullAccessUsageDescription: NotchIsland pokazuje niezakończone przypomnienia i pozwala je odhaczać.
         NSAppleEventsUsageDescription: NotchIsland potrzebuje dostępu do Spotify i Muzyki, aby wyświetlać i sterować odtwarzaniem.
@@ -45,6 +47,9 @@ targets:
       properties:
         com.apple.security.app-sandbox: false
         com.apple.security.automation.apple-events: true
+        # Hardened runtime blokuje te dane bez jawnych uprawnień (nawet po zgodzie użytkownika).
+        com.apple.security.personal-information.calendars: true
+        com.apple.security.personal-information.location: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.notchisland.NotchIsland

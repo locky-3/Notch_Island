@@ -178,7 +178,7 @@ Alert 5 s, gdy CPU > 90% przez 30 s. Testy obliczeń różnic na danych z fixtur
 Zarejestruj moduł w ModuleRegistry.swift.
 ```
 
-### [ ] 3.3 · Codex · zależy od: 2.6
+### [x] 3.3 · Codex · zależy od: 2.6
 ```
 WeatherService: Open-Meteo forecast API (current=temperature_2m,weather_code; hourly na 6 h),
 bez klucza. Lokalizacja: CoreLocation (dokładność ~3 km, NSLocationUsageDescription) albo

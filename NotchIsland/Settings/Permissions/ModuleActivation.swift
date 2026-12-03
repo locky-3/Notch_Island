@@ -65,6 +65,10 @@ final class ModuleActivation {
             settings.setModule(module.id, enabled: false)
             return
         }
+        var module = module
+        if module.id == WeatherModule.identifier, case .city = WeatherSource(city: settings.weatherCity) {
+            module.permissions.removeAll { $0 == .location }
+        }
         if permissions.missing(module.permissions).isEmpty {
             settings.setModule(module.id, enabled: true)
         } else {

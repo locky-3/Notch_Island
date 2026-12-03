@@ -22,6 +22,7 @@ final class SettingsStore {
         static let showOnScreensWithoutNotch = "showOnScreensWithoutNotch"
         static let moduleOrder = "moduleOrder"
         static let disabledModules = "disabledModules"
+        static let weatherCity = "weatherCity"
         static let nowPlayingSourceMode = NowPlayingSourceMode.defaultsKey
     }
 
@@ -52,6 +53,10 @@ final class SettingsStore {
         didSet { defaults.set(nowPlayingSourceMode.rawValue, forKey: Key.nowPlayingSourceMode) }
     }
 
+    var weatherCity: String {
+        didSet { defaults.set(weatherCity, forKey: Key.weatherCity) }
+    }
+
     // MARK: Moduły
 
     /// Zarejestrowane moduły w kolejności z ustawień (pierwszy = najwyższy priorytet).
@@ -69,6 +74,7 @@ final class SettingsStore {
         hoverDelayMilliseconds = defaults.object(forKey: Key.hoverDelay) as? Int ?? 150
         showOnScreensWithoutNotch = defaults.object(forKey: Key.showOnScreensWithoutNotch) as? Bool ?? true
         nowPlayingSourceMode = NowPlayingSourceMode.current(in: defaults)
+        weatherCity = defaults.string(forKey: Key.weatherCity) ?? ""
         moduleOrder = defaults.stringArray(forKey: Key.moduleOrder) ?? []
         disabledModuleIDs = Set(defaults.stringArray(forKey: Key.disabledModules) ?? [])
     }

@@ -30,6 +30,10 @@
 	<string>NotchIsland pokazuje dzisiejsze wydarzenia i odlicza czas do spotkań.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License</string>
+	<key>NSLocationUsageDescription</key>
+	<string>NotchIsland używa przybliżonej lokalizacji do pobrania lokalnej prognozy z Open-Meteo.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>NotchIsland używa przybliżonej lokalizacji do pobrania lokalnej prognozy z Open-Meteo.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>NotchIsland pokazuje niezakończone przypomnienia i pozwala je odhaczać.</string>
 </dict>
