@@ -20,7 +20,24 @@ struct NotchIslandApp: App {
 private struct MenuBarContent: View {
     @Environment(\.openSettings) private var openSettings
 
+    private let timer = TimerModule.shared
+
     var body: some View {
+        if timer.isEnabled {
+            if timer.isActive {
+                Button(timer.isPaused ? "Wznów minutnik" : "Wstrzymaj minutnik") { timer.togglePause() }
+                Button("Zatrzymaj minutnik") { timer.cancel() }
+            } else {
+                Menu("Minutnik") {
+                    ForEach(TimerModule.presets, id: \.self) { minutes in
+                        Button("\(minutes) min") { timer.startTimer(minutes: minutes) }
+                    }
+                }
+                Button("Pomodoro") { timer.startPomodoro() }
+            }
+            Divider()
+        }
+
         Button("Ustawienia…") {
             NSApp.activate()
             openSettings()

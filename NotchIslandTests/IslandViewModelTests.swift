@@ -20,14 +20,58 @@ struct IslandViewModelTests {
         #expect(model.shapeSize.width == 185 + 2 * IslandMetrics.notchEarRadius)
     }
 
+    private static func activity(_ key: String = "alert", lifetime: ActivityLifetime = .continuous) -> Activity {
+        Activity(moduleID: DemoModule().id, key: key, priority: .medium, lifetime: lifetime)
+    }
+
     @Test func hoverExpandsAfterDelayAndCollapsesImmediately() async throws {
         let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 20))
+        model.setModules([DemoModule()])
+        model.apply(.show(Self.activity()), from: DemoModule().id)
         model.setHovering(true)
-        #expect(model.state == .collapsed)
+        #expect(model.state == .compact)
         try await Task.sleep(for: .milliseconds(150))
         #expect(model.state == .expanded)
+        #expect(model.selectedModuleID == DemoModule().id)
         model.setHovering(false)
+        #expect(model.state == .compact)
+        model.stopModules()
+    }
+
+    @Test func hoverWithNothingInUseDoesNotExpand() async throws {
+        // Bateria bez alertu nie ma aktywności, więc nic nie jest używane.
+        let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 20))
+        model.setModules([BatteryModule(service: MockPowerService())])
+        model.setHovering(true)
+        try await Task.sleep(for: .milliseconds(150))
         #expect(model.state == .collapsed)
+        #expect(model.selectedModule == nil)
+        model.stopModules()
+    }
+
+    @Test func hoverAfterActivityEndsShowsLastUsedModule() async throws {
+        let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 20))
+        model.setModules([DemoModule()])
+        model.apply(.show(Self.activity()), from: DemoModule().id)
+        model.apply(.end(key: "alert"), from: DemoModule().id)
+        #expect(model.state == .collapsed)
+        model.setHovering(true)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(model.state == .expanded)
+        #expect(model.selectedModuleID == DemoModule().id)
+        model.stopModules()
+    }
+
+    @Test func compactWidthComesFromModule() {
+        let model = IslandViewModel(settings: .ephemeral())
+        model.updateGeometry(Self.notchedScreen)
+        let battery = BatteryModule(service: MockPowerService())
+        model.setModules([battery])
+        let charging = Activity(moduleID: battery.id, key: "connected", priority: .high, lifetime: .timed(.seconds(3)))
+        model.apply(.show(charging), from: battery.id)
+        #expect(model.compactSideWidth == battery.compactWidth(for: charging))
+        #expect(model.bodySize.width == 185 + 2 * model.compactSideWidth)
+        model.stopModules()
     }
 
     @Test func shortHoverDoesNotExpand() async throws {

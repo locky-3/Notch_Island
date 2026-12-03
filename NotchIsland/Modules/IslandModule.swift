@@ -16,7 +16,7 @@ protocol IslandModule: AnyObject {
     var id: String { get }
     /// Nazwa widoczna dla użytkownika, np. „Muzyka”.
     var name: String { get }
-    /// SF Symbol modułu (zakładki w stanie expanded, ustawienia).
+    /// SF Symbol modułu (ustawienia).
     var systemImage: String { get }
     // Włączenie i kolejność (= priorytet przy remisie aktywności) ustawia użytkownik;
     // trzyma je `SettingsStore`, nie moduł.
@@ -38,11 +38,16 @@ protocol IslandModule: AnyObject {
     /// Zatrzymaj serwisy i timery. Aktywności modułu znikają same.
     func stop()
 
-    /// Widok na lewo od notcha (stan compact). Pole ma `IslandMetrics.compactSideWidth` pt.
+    /// Szerokość każdego z dwóch pól obok notcha dla tej aktywności. Domyślnie
+    /// `IslandMetrics.compactSideWidth`; szersza np. dla napisu „Ładowanie”.
+    func compactWidth(for activity: Activity) -> CGFloat
+
+    /// Widok na lewo od notcha (stan compact), w polu o szerokości `compactWidth(for:)`.
     @ViewBuilder func compactLeading(for activity: Activity) -> CompactLeading
     /// Widok na prawo od notcha (stan compact).
     @ViewBuilder func compactTrailing(for activity: Activity) -> CompactTrailing
-    /// Pełny widok rozwiniętej wyspy, pod notchem.
+    /// Rozwinięta wyspa: powiększona wersja bieżącej aktywności modułu, pod notchem.
+    /// Pokazywana tylko, gdy moduł ma (albo przed chwilą miał) aktywność — bez zakładek.
     @ViewBuilder func expandedView() -> Expanded
 }
 
@@ -50,6 +55,7 @@ extension IslandModule {
     var systemImage: String { "square.grid.2x2" }
     var permissions: [AppPermission] { [] }
     var isEnabledByDefault: Bool { permissions.isEmpty }
+    func compactWidth(for activity: Activity) -> CGFloat { IslandMetrics.compactSideWidth }
 
     func anyCompactLeading(for activity: Activity) -> AnyView { AnyView(compactLeading(for: activity)) }
     func anyCompactTrailing(for activity: Activity) -> AnyView { AnyView(compactTrailing(for: activity)) }

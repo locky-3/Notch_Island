@@ -1,70 +1,98 @@
 import SwiftUI
 
+/// Minutnik i Pomodoro. Start z menu na pasku (`startTimer`, `startPomodoro`); na wyspie widać
+/// tylko trwające odliczanie z pauzą i stopem. Pomodoro przechodzi samo do kolejnej fazy.
 @MainActor
 @Observable
 final class TimerModule: IslandModule {
+    /// Instancja na wyspie; menu na pasku steruje właśnie nią.
+    static let shared = TimerModule()
+    static let presets = [1, 5, 10, 15, 25, 45, 60]
+    static let runningKey = "running"
+    static let finishedKey = "finished"
+
     let id = "timer"
     let name = "Minutnik"
     let systemImage = "timer"
 
     private(set) var state = TimerState()
+    /// Odliczanie trwa albo jest wstrzymane.
+    var isActive: Bool { state.status != .ready }
+    var isPaused: Bool { if case .paused = state.status { true } else { false } }
+    /// Moduł działa (włączony w ustawieniach); menu pokazuje start tylko wtedy.
+    private(set) var isEnabled = false
 
     @ObservationIgnored private let activities = ActivityChannel(moduleID: "timer")
     @ObservationIgnored private let notifier: any TimerNotifying
+    @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private var deadlineTask: Task<Void, Never>?
-    @ObservationIgnored private var enabled = false
 
     var activityUpdates: AsyncStream<ActivityUpdate> { activities.updates }
 
-    init(notifier: any TimerNotifying = SystemTimerNotifier()) {
+    init(notifier: any TimerNotifying = SystemTimerNotifier(), settings: SettingsStore = .shared) {
         self.notifier = notifier
+        self.settings = settings
     }
 
     deinit { deadlineTask?.cancel() }
 
-    func start() { enabled = true }
+    func start() { isEnabled = true }
 
     func stop() {
-        let now = Date()
-        if state.finishIfDue(at: now) == nil { state.pause(at: now) }
-        enabled = false
-        cancelDeadline()
-        activities.endAll()
+        cancel()
+        isEnabled = false
     }
 
-    func selectMode(_ mode: TimerState.Mode) {
-        guard state.status == .ready, state.mode != mode else { return }
-        state.select(mode)
-        activities.end("finished")
+    // MARK: Sterowanie
+
+    func startTimer(minutes: Int) {
+        guard isEnabled else { return }
+        var timer = TimerState(mode: .custom)
+        timer.customMinutes = min(max(minutes, TimerState.minuteRange.lowerBound), TimerState.minuteRange.upperBound)
+        state = timer
+        begin()
     }
 
-    func setMinutes(_ minutes: Int, for field: WritableKeyPath<TimerState, Int>) {
-        guard state.status == .ready else { return }
-        let range = TimerState.minuteRange
-        state[keyPath: field] = min(max(minutes, range.lowerBound), range.upperBound)
+    func startPomodoro() {
+        guard isEnabled else { return }
+        state = TimerState(mode: .pomodoro)
+        applyPomodoroSettings()
+        begin()
     }
 
-    func toggle() {
-        guard enabled else { return }
+    /// Pauza albo wznowienie trwającego odliczania.
+    func togglePause() {
+        guard isEnabled, isActive else { return }
         let now = Date()
         if finish(at: now) { return }
         if state.status.deadline != nil {
             state.pause(at: now)
             cancelDeadline()
-            activities.end("running")
         } else {
-            notifier.prepare()
             state.start(at: now)
-            activities.end("finished")
-            activities.show("running", priority: .low, lifetime: .continuous)
             scheduleDeadline()
         }
     }
 
-    func reset() {
+    /// Stop: odliczanie znika z wyspy.
+    func cancel() {
         state.reset()
         cancelDeadline()
         activities.endAll()
+    }
+
+    private func begin() {
+        notifier.prepare()
+        state.start(at: Date())
+        activities.end(Self.finishedKey)
+        activities.show(Self.runningKey, priority: .medium, lifetime: .continuous)
+        scheduleDeadline()
+    }
+
+    private func applyPomodoroSettings() {
+        state.focusMinutes = settings.timerFocusMinutes
+        state.shortBreakMinutes = settings.timerShortBreakMinutes
+        state.longBreakMinutes = settings.timerLongBreakMinutes
     }
 
     private func cancelDeadline() {
@@ -86,25 +114,51 @@ final class TimerModule: IslandModule {
     private func finish(at now: Date) -> Bool {
         guard let finished = state.finishIfDue(at: now) else { return false }
         cancelDeadline()
-        activities.end("running")
-        activities.show("finished", priority: .high, lifetime: .timed(.seconds(5)))
         notifier.finished(finished)
+        activities.show(Self.finishedKey, priority: .high, lifetime: .timed(.seconds(5)))
+        if state.mode == .pomodoro {
+            // Kolejna faza startuje sama: na wyspie nie ma przycisku Start.
+            applyPomodoroSettings()
+            state.start(at: now)
+            scheduleDeadline()
+        } else {
+            activities.end(Self.runningKey)
+        }
         return true
     }
 
+    // MARK: Widoki
+
+    var accent: Color {
+        switch state.phase {
+        case .custom, .focus: .orange
+        case .shortBreak, .longBreak: .green
+        }
+    }
+
+    func compactWidth(for activity: Activity) -> CGFloat { 48 }
+
     func compactLeading(for activity: Activity) -> some View {
-        Image(systemName: activity.key == "finished" ? "bell.fill" : state.phase.symbol)
-            .foregroundStyle(activity.key == "finished" ? .green : .white)
+        let finished = activity.key == Self.finishedKey
+        Image(systemName: finished ? "bell.fill" : state.phase.symbol)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(accent)
+            .symbolEffect(.bounce, value: finished)
+            .padding(.leading, 6)
     }
 
     func compactTrailing(for activity: Activity) -> some View {
-        if activity.key == "finished" {
-            Text("Koniec").font(.caption2.weight(.semibold))
-        } else {
-            TimerReadout(state: state)
-                .font(.caption2.weight(.semibold))
-                .minimumScaleFactor(0.65)
+        Group {
+            if activity.key == Self.finishedKey {
+                Text("Koniec").font(.system(size: 13, weight: .semibold))
+            } else {
+                TimerReadout(state: state)
+                    .font(.system(size: 14, weight: .semibold))
+                    .opacity(isPaused ? 0.5 : 1)
+            }
         }
+        .foregroundStyle(accent)
+        .padding(.trailing, 4)
     }
 
     func expandedView() -> some View { TimerExpandedView(module: self) }

@@ -34,65 +34,63 @@ struct IslandView: View {
             EmptyView()
         case .compact:
             if let activity = model.currentActivity, let module = model.currentModule {
+                let side = model.compactSideWidth
                 HStack(spacing: 0) {
                     module.anyCompactLeading(for: activity)
-                        .frame(width: IslandMetrics.compactSideWidth)
+                        .frame(width: side, alignment: .leading)
                     Color.clear
                         .frame(width: model.notchSize.width)
                     module.anyCompactTrailing(for: activity)
-                        .frame(width: IslandMetrics.compactSideWidth)
+                        .frame(width: side, alignment: .trailing)
                 }
                 .frame(height: model.notchSize.height)
+                .foregroundStyle(.white)
                 .id(activity.id)
-                .transition(.opacity)
+                .transition(.islandContent)
             }
         case .expanded:
             ExpandedIslandContent(model: model)
-                .transition(.opacity)
+                .transition(.islandContent)
         }
     }
 }
 
-/// Zawartość rozwiniętej wyspy: zakładki modułów (gdy jest ich kilka) i widok wybranego modułu.
+/// Rozwinięta wyspa: widok modułu, który jest teraz używany (bez zakładek).
 private struct ExpandedIslandContent: View {
     let model: IslandViewModel
 
     var body: some View {
-        let modules = model.enabledModules
-
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Color.clear.frame(height: model.notchSize.height)
-
-            if modules.count > 1 {
-                HStack(spacing: 6) {
-                    ForEach(modules, id: \.id) { module in
-                        let isSelected = module.id == model.selectedModule?.id
-                        Button {
-                            model.selectedModuleID = module.id
-                        } label: {
-                            Image(systemName: module.systemImage)
-                                .frame(width: 28, height: 22)
-                                .background(.white.opacity(isSelected ? 0.2 : 0), in: .capsule)
-                        }
-                        .buttonStyle(.plain)
-                        .help(module.name)
-                    }
-                }
-                .foregroundStyle(.white)
+            if let module = model.selectedModule {
+                module.anyExpandedView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .id(module.id)
             }
-
-            Group {
-                if let module = model.selectedModule {
-                    module.anyExpandedView()
-                } else {
-                    Text("Brak włączonych modułów")
-                        .foregroundStyle(.white.opacity(0.6))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .foregroundStyle(.white)
         .padding(.horizontal, IslandMetrics.expandedPadding)
         .padding(.bottom, 14)
+    }
+}
+
+extension AnyTransition {
+    /// Treść wyspy pojawia się z rozmycia i lekkiego powiększenia, jak w Dynamic Island.
+    static var islandContent: AnyTransition {
+        .modifier(
+            active: IslandContentTransition(progress: 0),
+            identity: IslandContentTransition(progress: 1)
+        )
+    }
+}
+
+private struct IslandContentTransition: ViewModifier {
+    let progress: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(progress)
+            .blur(radius: (1 - progress) * 8)
+            .scaleEffect(0.9 + 0.1 * progress, anchor: .top)
     }
 }

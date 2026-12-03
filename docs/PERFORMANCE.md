@@ -42,6 +42,11 @@ Wersje po poprawkach mierzono na tej samej aplikacji z CI z podmienionym plikiem
 - **Serwisy:** każdy ma protokół, implementację i mock: NowPlaying, MediaKeys, Power, Calendar, Stats, Weather, Shelf (persystencja), uprawnienia.
 - **Uprawnienia:** o zgodę pytamy dopiero przy włączaniu modułu (wspólny onboarding). Odchylenie: Minutnik pyta o powiadomienia przy pierwszym starcie odliczania.
 
+## Po przeprojektowaniu wyspy
+
+- **Spoczynek z nowym modułem Zdarzenia systemowe:** 0,54% CPU przy aktywnym używaniu Maca. `sample` pokazał, że wątki czekają, a jedyną pracą są globalne zdarzenia ruchu myszy. Schowek jest sprawdzany co 1 s, bo macOS nie wysyła powiadomień o zmianie schowka. To jedno porównanie licznika zmian i jedyny stały timer przy zwiniętej wyspie.
+- **Wizualizer:** pięć słupków z animacjami klatek kluczowych Core Animation. Na pauzie słupki płynnie znikają i nie zostają po nich kropki.
+
 ## Czego nie zmierzono
 
 - Instruments (Time Profiler, Energy Log), bo nie ma Xcode. Zastępcze pomiary są wyżej.

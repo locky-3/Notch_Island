@@ -14,6 +14,16 @@ final class MusicModule: IslandModule {
     let provider: any NowPlayingProvider
     var track: NowPlayingTrack? { provider.currentTrack }
 
+    /// Stan po kliknięciu, zanim odtwarzacz go potwierdzi (adapter odpowiada po ok. 0,3 s).
+    /// Dzięki temu przycisk reaguje od razu.
+    private(set) var pendingState: PlaybackState?
+    /// Akcent z okładki: kolor wizualizera, jak w Dynamic Island.
+    private(set) var tint: Color = .white
+
+    var isPlaying: Bool { (pendingState ?? track?.state) == .playing }
+
+    @ObservationIgnored private var pendingTask: Task<Void, Never>?
+
     @ObservationIgnored private let activities = ActivityChannel(moduleID: "music")
     @ObservationIgnored private var observationID: UUID?
     @ObservationIgnored private var lastTrack: MusicTrackIdentity?
@@ -38,6 +48,8 @@ final class MusicModule: IslandModule {
         observationID = nil
         lastTrack = nil
         wasPlaying = false
+        pendingTask?.cancel()
+        pendingState = nil
         provider.stop()
         activities.endAll()
     }
@@ -51,8 +63,11 @@ final class MusicModule: IslandModule {
             Task { @MainActor in self?.observeTrack(id: id) }
         }
 
+        if let pendingState, track?.state == pendingState { self.pendingState = nil }
+
         let identity = track.map(MusicTrackIdentity.init)
         if identity != lastTrack {
+            tint = track.flatMap { ArtworkTint.color(for: $0.artwork) } ?? .white
             if identity == nil {
                 activities.end("trackChanged")
             } else {
@@ -71,18 +86,40 @@ final class MusicModule: IslandModule {
         }
     }
 
+    // MARK: Sterowanie
+
+    func togglePlayPause() {
+        pendingState = isPlaying ? .paused : .playing
+        pendingTask?.cancel()
+        pendingTask = Task { [weak self, provider] in
+            await provider.playPause()
+            // Odtwarzacz nie potwierdził w 2 s: wracamy do tego, co zgłasza.
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.pendingState = nil
+        }
+    }
+
+    func next() { Task { [provider] in await provider.next() } }
+    func previous() { Task { [provider] in await provider.previous() } }
+    func seek(to position: TimeInterval) { Task { [provider] in await provider.seek(to: position) } }
+
+    // MARK: Widoki
+
     func compactLeading(for activity: Activity) -> some View {
-        MusicArtwork(artwork: track?.artwork, size: 20)
+        MusicArtwork(artwork: track?.artwork, size: 22)
             .equatable()
             .id(track.map(MusicTrackIdentity.init))
+            .padding(.leading, 6)
     }
 
     func compactTrailing(for activity: Activity) -> some View {
-        MusicVisualizer(isPlaying: track?.state == .playing)
+        MusicVisualizer(isPlaying: isPlaying, tint: tint)
+            .padding(.trailing, 8)
     }
 
     func expandedView() -> some View {
-        MusicExpandedView(provider: provider)
+        MusicExpandedView(module: self)
     }
 }
 

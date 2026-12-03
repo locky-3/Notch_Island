@@ -54,7 +54,8 @@ struct BatteryModuleTests {
             switch update {
             case .show(let activity):
                 #expect(activity.priority == .high)
-                #expect(activity.lifetime == .timed(.seconds(3)))
+                // Ładowarka: 4 s na animację ładowania; ostrzeżenia: 3 s.
+                #expect(activity.lifetime == .timed(.seconds(activity.key == "connected" ? 4 : 3)))
                 keys.append(activity.key)
             case .end:
                 continue

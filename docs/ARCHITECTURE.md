@@ -20,8 +20,10 @@ Serwis (API systemu) → Moduł (IslandModule) → ActivityUpdate → IslandView
 ### Stany wyspy
 
 - **collapsed**: czarny kształt notcha. Nie ma żadnej aktywności.
-- **compact**: jest aktywność. Notch poszerza się o `IslandMetrics.compactSideWidth` z każdej strony, a po bokach pokazuje `compactLeading` i `compactTrailing` modułu.
-- **expanded**: wyspa rozwija się 150 ms po najechaniu kursorem i zwija od razu po zjechaniu. Pokazuje `expandedView()` wybranego modułu, a gdy włączonych modułów jest kilka, u góry są zakładki.
+- **compact**: jest aktywność. Notch poszerza się z każdej strony o `compactWidth(for:)` modułu (domyślnie `IslandMetrics.compactSideWidth`, czyli 40 pt; np. Bateria przy ładowaniu ma 92 pt na napis „Ładowanie”), a po bokach pokazuje `compactLeading` i `compactTrailing`. Odstępy od krawędzi ustawia moduł.
+- **expanded**: wyspa rozwija się po najechaniu kursorem (domyślnie 150 ms) i zwija od razu po zjechaniu. Jak w Dynamic Island pokazuje tylko to, co jest używane, bez zakładek: `expandedView()` modułu bieżącej aktywności, a gdy aktywność już minęła, modułu ostatniej. Jeśli żaden moduł nie miał aktywności, hover nie rozwija wyspy.
+
+Wygląd: tło zawsze czarne, tekst biały, kolor tylko jako akcent (np. wizualizer w kolorze okładki). Treść wchodzi z rozmycia i lekkiego powiększenia (`AnyTransition.islandContent`), wyspa animuje się sprężyną z lekkim odbiciem (`IslandViewModel.animation`). Przyciski na wyspie używają `.buttonStyle(.island(size:))`: duży obszar kliknięcia, podświetlenie pod kursorem, sprężyste wciśnięcie. Akcja, której wynik przychodzi z opóźnieniem (np. pauza w odtwarzaczu), powinna od razu zmienić stan w module, jak `MusicModule.pendingState`.
 
 Kliknięcia przechodzą do aplikacji pod spodem, dopóki kursor nie jest nad kształtem wyspy. Kontroler przełącza wtedy `ignoresMouseEvents`.
 

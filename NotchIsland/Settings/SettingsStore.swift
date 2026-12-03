@@ -23,6 +23,10 @@ final class SettingsStore {
         static let moduleOrder = "moduleOrder"
         static let disabledModules = "disabledModules"
         static let weatherCity = "weatherCity"
+        static let disabledEventKinds = "disabledEventKinds"
+        static let timerFocusMinutes = "timerFocusMinutes"
+        static let timerShortBreakMinutes = "timerShortBreakMinutes"
+        static let timerLongBreakMinutes = "timerLongBreakMinutes"
         static let nowPlayingSourceMode = NowPlayingSourceMode.defaultsKey
     }
 
@@ -57,6 +61,31 @@ final class SettingsStore {
         didSet { defaults.set(weatherCity, forKey: Key.weatherCity) }
     }
 
+    // MARK: Zdarzenia
+
+    /// Rodzaje zdarzeń systemowych, których wyspa nie pokazuje.
+    private(set) var disabledEventKinds: Set<SystemEventKind> {
+        didSet { defaults.set(disabledEventKinds.map(\.rawValue).sorted(), forKey: Key.disabledEventKinds) }
+    }
+
+    func isEventKindEnabled(_ kind: SystemEventKind) -> Bool { !disabledEventKinds.contains(kind) }
+
+    func setEventKind(_ kind: SystemEventKind, enabled: Bool) {
+        if enabled { disabledEventKinds.remove(kind) } else { disabledEventKinds.insert(kind) }
+    }
+
+    // MARK: Minutnik
+
+    var timerFocusMinutes: Int {
+        didSet { defaults.set(timerFocusMinutes, forKey: Key.timerFocusMinutes) }
+    }
+    var timerShortBreakMinutes: Int {
+        didSet { defaults.set(timerShortBreakMinutes, forKey: Key.timerShortBreakMinutes) }
+    }
+    var timerLongBreakMinutes: Int {
+        didSet { defaults.set(timerLongBreakMinutes, forKey: Key.timerLongBreakMinutes) }
+    }
+
     // MARK: Moduły
 
     /// Zarejestrowane moduły w kolejności z ustawień (pierwszy = najwyższy priorytet).
@@ -75,6 +104,10 @@ final class SettingsStore {
         showOnScreensWithoutNotch = defaults.object(forKey: Key.showOnScreensWithoutNotch) as? Bool ?? true
         nowPlayingSourceMode = NowPlayingSourceMode.current(in: defaults)
         weatherCity = defaults.string(forKey: Key.weatherCity) ?? ""
+        disabledEventKinds = Set((defaults.stringArray(forKey: Key.disabledEventKinds) ?? []).compactMap(SystemEventKind.init(rawValue:)))
+        timerFocusMinutes = defaults.object(forKey: Key.timerFocusMinutes) as? Int ?? 25
+        timerShortBreakMinutes = defaults.object(forKey: Key.timerShortBreakMinutes) as? Int ?? 5
+        timerLongBreakMinutes = defaults.object(forKey: Key.timerLongBreakMinutes) as? Int ?? 15
         moduleOrder = defaults.stringArray(forKey: Key.moduleOrder) ?? []
         disabledModuleIDs = Set(defaults.stringArray(forKey: Key.disabledModules) ?? [])
     }

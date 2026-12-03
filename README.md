@@ -12,7 +12,8 @@ Natywna wyspa dla macOS. Pokazuje informacje i szybkie akcje obok notcha, a po n
 - **Bateria** — poziom naładowania, alert po podłączeniu zasilacza i ostrzeżenia przy 20% oraz 10%.
 - **Głośność i jasność** — animowany wskaźnik po użyciu klawiszy funkcyjnych.
 - **Kalendarz** — zapowiedzi spotkań, czas do końca i odhaczanie przypomnień.
-- **Minutnik i Pomodoro** — własne czasy, pauza, presety i powiadomienia po zakończeniu.
+- **Minutnik i Pomodoro** — start z paska menu, na wyspie tylko odliczanie z pauzą i stopem; Pomodoro samo przechodzi między fazami.
+- **Zdarzenia systemowe** — krótkie animacje: uruchomienie aplikacji, podłączenie AirPods i słuchawek, odblokowanie ekranu, skopiowanie tekstu, obrazu, pliku albo hasła (bez pokazywania treści), kamera i mikrofon w użyciu.
 - **Półka** — upuszczanie plików przy notchu i szybki dostęp po ponownym uruchomieniu.
 - **Monitor systemu** — CPU, RAM i ruch sieciowy z wykresami z ostatniej minuty.
 - **Pogoda** — temperatura i sześć godzin prognozy Open-Meteo dla wybranego miasta lub przybliżonej lokalizacji.

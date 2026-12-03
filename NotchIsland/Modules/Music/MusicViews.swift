@@ -27,7 +27,7 @@ struct MusicArtwork: View, Equatable {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: size == 20 ? 5 : 10))
+        .clipShape(.rect(cornerRadius: size * 0.24))
         .accessibilityHidden(true)
     }
 
@@ -42,10 +42,11 @@ struct MusicArtwork: View, Equatable {
 @MainActor
 struct MusicVisualizer: View {
     let isPlaying: Bool
+    var tint: Color = .white
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VisualizerBars(isAnimating: isPlaying && !reduceMotion)
+        VisualizerBars(isAnimating: isPlaying && !reduceMotion, color: NSColor(tint))
             .frame(width: VisualizerBarsView.width, height: VisualizerBarsView.height)
             .accessibilityHidden(true)
     }
@@ -55,23 +56,36 @@ struct MusicVisualizer: View {
 /// Wersja na TimelineView (24 klatki/s) kosztowała ok. 4% CPU przez cały czas grania muzyki.
 private struct VisualizerBars: NSViewRepresentable {
     let isAnimating: Bool
+    let color: NSColor
 
     func makeNSView(context: Context) -> VisualizerBarsView { VisualizerBarsView() }
 
     func updateNSView(_ view: VisualizerBarsView, context: Context) {
+        view.setColor(color)
         view.setAnimating(isAnimating)
     }
 }
 
+/// Pięć zaokrąglonych słupków jak w Dynamic Island. Każdy ma własną, nieregularną sekwencję
+/// wysokości (pętla klatek kluczowych z interpolacją kubiczną), więc ruch jest płynny
+/// i nie wygląda na zsynchronizowany.
 final class VisualizerBarsView: NSView {
-    static let width: CGFloat = 14
+    static let width: CGFloat = 20
     static let height: CGFloat = 14
-    private static let barWidth: CGFloat = 2
-    private static let restingHeight: CGFloat = 4
-    /// Różne okresy słupków, żeby ruch nie wyglądał na zsynchronizowany.
-    private static let durations: [CFTimeInterval] = [0.42, 0.55, 0.37, 0.61]
+    private static let barCount = 5
+    private static let barWidth: CGFloat = 2.4
+    private static let minimumScale: CGFloat = 0.22
+    /// Względne wysokości klatek kluczowych dla każdego słupka (pierwsza = ostatnia, żeby pętla była ciągła).
+    private static let patterns: [[CGFloat]] = [
+        [0.35, 0.8, 0.45, 1.0, 0.3, 0.65, 0.35],
+        [0.6, 0.3, 0.95, 0.5, 0.85, 0.25, 0.6],
+        [0.9, 0.5, 0.7, 0.3, 1.0, 0.55, 0.9],
+        [0.4, 1.0, 0.35, 0.75, 0.45, 0.9, 0.4],
+        [0.7, 0.35, 0.85, 0.55, 0.3, 0.8, 0.7]
+    ]
+    private static let durations: [CFTimeInterval] = [1.9, 2.3, 1.7, 2.1, 2.5]
 
-    private let bars: [CALayer] = durations.map { _ in CALayer() }
+    private let bars: [CALayer] = (0..<barCount).map { _ in CALayer() }
     private(set) var isAnimating = false
 
     override init(frame: NSRect) {
@@ -80,6 +94,9 @@ final class VisualizerBarsView: NSView {
         for bar in bars {
             bar.backgroundColor = NSColor.white.cgColor
             bar.cornerRadius = Self.barWidth / 2
+            bar.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            bar.transform = Self.resting
+            bar.opacity = 0
             layer?.addSublayer(bar)
         }
     }
@@ -93,133 +110,206 @@ final class VisualizerBarsView: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let spacing = (bounds.width - Self.barWidth * CGFloat(bars.count)) / CGFloat(bars.count - 1)
+        let count = CGFloat(bars.count)
+        let spacing = (bounds.width - Self.barWidth * count) / (count - 1)
         for (index, bar) in bars.enumerated() {
             bar.bounds = CGRect(x: 0, y: 0, width: Self.barWidth, height: Self.height)
             bar.position = CGPoint(x: Self.barWidth / 2 + CGFloat(index) * (Self.barWidth + spacing), y: bounds.midY)
-            if !isAnimating { bar.transform = Self.resting }
         }
+        CATransaction.commit()
+    }
+
+    func setColor(_ color: NSColor) {
+        let cgColor = color.cgColor
+        guard bars.first?.backgroundColor != cgColor else { return }
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.4)
+        bars.forEach { $0.backgroundColor = cgColor }
         CATransaction.commit()
     }
 
     func setAnimating(_ animating: Bool) {
         guard animating != isAnimating else { return }
         isAnimating = animating
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         for (index, bar) in bars.enumerated() {
-            bar.removeAllAnimations()
-            bar.transform = Self.resting
-            guard animating else { continue }
-            let animation = CABasicAnimation(keyPath: "transform.scale.y")
-            animation.fromValue = Self.restingHeight / Self.height
-            animation.toValue = 1
-            animation.duration = Self.durations[index]
-            animation.autoreverses = true
-            animation.repeatCount = .infinity
-            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            animation.timeOffset = Self.durations[index] * Double(index) / 2
-            bar.add(animation, forKey: "level")
+            // Na pauzie słupki znikają (wcześniej zostawało 5 kropek przy notchu).
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = bar.presentation()?.opacity ?? bar.opacity
+            fade.toValue = animating ? 1 : 0
+            fade.duration = animating ? 0.25 : 0.35
+            bar.opacity = animating ? 1 : 0
+            bar.add(fade, forKey: "fade")
+            if animating {
+                bar.removeAnimation(forKey: "settle")
+                let pattern = Self.patterns[index]
+                let wave = CAKeyframeAnimation(keyPath: "transform.scale.y")
+                wave.values = pattern.map { max(Self.minimumScale, $0) }
+                wave.calculationMode = .cubic
+                wave.duration = Self.durations[index]
+                wave.repeatCount = .infinity
+                // Wejście z pozycji spoczynkowej zamiast skoku do pierwszej klatki.
+                wave.beginTime = CACurrentMediaTime() + 0.05 * Double(index)
+                wave.fillMode = .backwards
+                bar.add(wave, forKey: "wave")
+            } else {
+                // Płynne opadnięcie do spoczynku z bieżącej wysokości.
+                let current = bar.presentation()?.value(forKeyPath: "transform.scale.y") as? CGFloat ?? Self.minimumScale
+                bar.removeAnimation(forKey: "wave")
+                let settle = CABasicAnimation(keyPath: "transform.scale.y")
+                settle.fromValue = current
+                settle.toValue = Self.minimumScale
+                settle.duration = 0.35
+                settle.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                bar.add(settle, forKey: "settle")
+            }
         }
-        CATransaction.commit()
     }
 
     private static var resting: CATransform3D {
-        CATransform3DMakeScale(1, restingHeight / height, 1)
+        CATransform3DMakeScale(1, minimumScale, 1)
     }
 }
 
+/// Kolor akcentu z okładki: średni kolor, rozjaśniony i nasycony, żeby był czytelny na czarnym.
+enum ArtworkTint {
+    static func color(for artwork: NowPlayingArtwork?) -> Color? {
+        guard case .data(let data) = artwork, let image = NSImage(data: data),
+              let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        return average(of: cgImage).map(Color.init(nsColor:))
+    }
+
+    static func average(of image: CGImage) -> NSColor? {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard let context = CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let color = NSColor(
+            srgbRed: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
+            blue: CGFloat(pixel[2]) / 255, alpha: 1
+        )
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        color.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        // Prawie szara okładka: biały, jak systemowy wizualizer.
+        guard saturation > 0.12 else { return .white }
+        return NSColor(hue: hue, saturation: min(1, max(saturation, 0.45)), brightness: max(brightness, 0.85), alpha: 1)
+    }
+}
+
+/// Rozwinięty odtwarzacz w układzie Dynamic Island: okładka, tytuł i wizualizer,
+/// pasek postępu z czasem, duże przyciski.
 @MainActor
 struct MusicExpandedView: View {
-    let provider: any NowPlayingProvider
+    let module: MusicModule
 
     var body: some View {
-        if let track = provider.currentTrack {
-            VStack(spacing: 5) {
-                HStack(spacing: 12) {
-                    MusicArtwork(artwork: track.artwork, size: 64).equatable()
-                    VStack(alignment: .leading, spacing: 4) {
-                        MusicMarquee(text: track.title).font(.headline)
-                        MusicMarquee(text: track.artist).font(.subheadline).foregroundStyle(.secondary)
+        if let track = module.track {
+            VStack(spacing: 6) {
+                HStack(spacing: 10) {
+                    MusicArtwork(artwork: track.artwork, size: 42).equatable()
+                    VStack(alignment: .leading, spacing: 2) {
+                        MusicMarquee(text: track.title)
+                            .font(.system(size: 14, weight: .semibold))
+                        MusicMarquee(text: track.artist)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white.opacity(0.5))
                     }
-                    HStack(spacing: 10) {
-                        control("Poprzedni utwór", symbol: "backward.fill") { await provider.previous() }
-                        control(
-                            track.state == .playing ? "Wstrzymaj" : "Odtwórz",
-                            symbol: track.state == .playing ? "pause.fill" : "play.fill"
-                        ) { await provider.playPause() }
-                        control("Następny utwór", symbol: "forward.fill") { await provider.next() }
+                    MusicVisualizer(isPlaying: module.isPlaying, tint: module.tint)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .padding(.top, 4)
+                }
+                .frame(height: 42)
+
+                MusicProgress(track: track, isPlaying: module.isPlaying) { module.seek(to: $0) }
+                    .id(MusicTrackIdentity(track))
+
+                HStack(spacing: 22) {
+                    Button(action: module.previous) {
+                        Image(systemName: "backward.fill").font(.system(size: 16))
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.island(size: 34))
+                    .accessibilityLabel("Poprzedni utwór")
+
+                    Button(action: module.togglePlayPause) {
+                        Image(systemName: module.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 22))
+                            .contentTransition(.symbolEffect(.replace.downUp))
+                    }
+                    .buttonStyle(.island(size: 40))
+                    .accessibilityLabel(module.isPlaying ? "Wstrzymaj" : "Odtwórz")
+
+                    Button(action: module.next) {
+                        Image(systemName: "forward.fill").font(.system(size: 16))
+                    }
+                    .buttonStyle(.island(size: 34))
+                    .accessibilityLabel("Następny utwór")
                 }
-                MusicProgress(track: track) { position in
-                    guard provider.currentTrack.map(MusicTrackIdentity.init) == MusicTrackIdentity(track) else { return }
-                    await provider.seek(to: position)
-                }
-                .id(MusicTrackIdentity(track))
+                .frame(maxWidth: .infinity)
             }
         } else {
-            Text("Brak odtwarzania").foregroundStyle(.secondary)
+            Text("Nic nie gra").foregroundStyle(.white.opacity(0.55))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
-
-    private func control(
-        _ title: String,
-        symbol: String,
-        action: @escaping @MainActor () async -> Void
-    ) -> some View {
-        Button {
-            Task { await action() }
-        } label: {
-            Image(systemName: symbol).frame(width: 24, height: 24)
-        }
-        .accessibilityLabel(title)
-        .help(title)
-    }
 }
 
+/// Pasek postępu jak w Dynamic Island: czas, cienka kapsuła, czas do końca z minusem.
+/// Przeciągnięcie przewija utwór; pasek grubieje pod kursorem.
 @MainActor
 private struct MusicProgress: View {
     let track: NowPlayingTrack
-    let seek: @MainActor (TimeInterval) async -> Void
+    let isPlaying: Bool
+    let seek: @MainActor (TimeInterval) -> Void
 
-    @State private var scrubbing = false
-    @State private var draftPosition: TimeInterval?
+    @State private var draftFraction: Double?
+    @State private var isHovered = false
 
     private var duration: TimeInterval { track.duration.isFinite ? max(0, track.duration) : 0 }
     private var position: TimeInterval {
-        min(max(draftPosition ?? (track.position.isFinite ? track.position : 0), 0), duration)
+        let reported = track.position.isFinite ? track.position : 0
+        return min(max(draftFraction.map { $0 * duration } ?? reported, 0), duration)
     }
+    private var fraction: Double { duration > 0 ? position / duration : 0 }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Slider(
-                value: Binding(get: { position }, set: { value in
-                    if scrubbing { draftPosition = value } else { Task { await seek(value) } }
-                }),
-                in: 0...max(duration, 1)
-            ) { Text("Pozycja odtwarzania") } onEditingChanged: { editing in
-                scrubbing = editing
-                if editing {
-                    draftPosition = position
-                } else if let draftPosition {
-                    Task { await seek(draftPosition) }
-                    self.draftPosition = nil
+        HStack(spacing: 10) {
+            Text(timeString(position))
+                .frame(width: 34, alignment: .leading)
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.22))
+                    Capsule().fill(.white.opacity(draftFraction == nil && !isHovered ? 0.85 : 1))
+                        .frame(width: width * fraction)
                 }
+                .frame(height: isHovered || draftFraction != nil ? 6 : 4)
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { draftFraction = min(max($0.location.x / max(width, 1), 0), 1) }
+                        .onEnded { value in
+                            let target = min(max(value.location.x / max(width, 1), 0), 1) * duration
+                            seek(target)
+                            draftFraction = nil
+                        }
+                )
+                .animation(.spring(response: 0.25, dampingFraction: 0.8), value: isHovered)
+                .animation(.linear(duration: draftFraction == nil && isPlaying ? 1 : 0), value: fraction)
+                .onHover { isHovered = $0 }
             }
-            .labelsHidden()
-            .controlSize(.small)
+            .frame(height: 12)
             .disabled(duration == 0)
-            HStack {
-                Text(timeString(position))
-                Spacer()
-                Text(timeString(duration))
-            }
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
+            Text("−" + timeString(max(0, duration - position)))
+                .frame(width: 38, alignment: .trailing)
         }
+        .font(.system(size: 10, weight: .medium).monospacedDigit())
+        .foregroundStyle(.white.opacity(0.5))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Pozycja odtwarzania")
+        .accessibilityValue("\(timeString(position)) z \(timeString(duration))")
     }
 
     private func timeString(_ seconds: TimeInterval) -> String {

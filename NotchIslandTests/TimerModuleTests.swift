@@ -6,51 +6,56 @@ import Testing
 @Suite("Moduł Minutnik")
 struct TimerModuleTests {
     @Test(.timeLimit(.minutes(1)))
-    func runningTimerShowsActivityAndPauseOrResetEndsIt() async {
+    func timerStaysOnIslandWhilePausedAndLeavesOnStop() async {
         let notifier = MockTimerNotifier()
-        let module = TimerModule(notifier: notifier)
+        let module = TimerModule(notifier: notifier, settings: .ephemeral())
         var updates = module.activityUpdates.makeAsyncIterator()
 
-        module.toggle()   // przed start() moduł nic nie robi
-        #expect(module.state.status == .ready)
+        module.startTimer(minutes: 5)   // przed start() moduł nic nie robi
+        #expect(!module.isActive)
 
         module.start()
-        module.toggle()
+        module.startTimer(minutes: 5)
         #expect(notifier.prepared)
-        #expect(module.state.status.deadline != nil)
-        #expect(await updates.next() == .end(key: "finished"))
+        #expect(module.state.remaining(at: .now) > 290)
+        #expect(await updates.next() == .end(key: TimerModule.finishedKey))
         guard case .show(let running)? = await updates.next() else {
             Issue.record("brak aktywności")
             return
         }
-        #expect(running.key == "running")
-        #expect(running.priority == .low)
+        #expect(running.key == TimerModule.runningKey)
+        #expect(running.priority == .medium)
 
-        module.toggle()   // pauza
-        guard case .paused = module.state.status else {
-            Issue.record("timer nie jest zatrzymany")
-            return
-        }
-        #expect(await updates.next() == .end(key: "running"))
+        module.togglePause()
+        #expect(module.isPaused)   // aktywność zostaje: wstrzymany minutnik nadal widać
+        module.togglePause()
+        #expect(!module.isPaused && module.isActive)
 
-        module.reset()
-        #expect(module.state.status == .ready)
+        module.cancel()
+        #expect(!module.isActive)
         #expect(await updates.next() == .endAll)
         #expect(notifier.finishedPhases.isEmpty)
     }
 
-    @Test func minutesAreClampedAndLockedWhileRunning() {
-        let module = TimerModule(notifier: MockTimerNotifier())
+    @Test func pomodoroUsesDurationsFromSettings() {
+        let settings = SettingsStore.ephemeral()
+        settings.timerFocusMinutes = 50
+        let module = TimerModule(notifier: MockTimerNotifier(), settings: settings)
         module.start()
-        module.setMinutes(999, for: \.customMinutes)
-        #expect(module.state.customMinutes == 180)
-        module.toggle()
-        module.setMinutes(5, for: \.customMinutes)
-        #expect(module.state.customMinutes == 180)
+        module.startPomodoro()
+        #expect(module.state.mode == .pomodoro)
+        #expect(module.state.phase == .focus)
+        #expect(module.state.remaining(at: .now) > 49 * 60)
         module.stop()
-        guard case .paused = module.state.status else {
-            Issue.record("wyłączenie modułu powinno zatrzymać odliczanie")
-            return
-        }
+        #expect(!module.isActive)
+        #expect(!module.isEnabled)
+    }
+
+    @Test func minutesAreClamped() {
+        let module = TimerModule(notifier: MockTimerNotifier(), settings: .ephemeral())
+        module.start()
+        module.startTimer(minutes: 999)
+        #expect(module.state.customMinutes == TimerState.minuteRange.upperBound)
+        module.cancel()
     }
 }

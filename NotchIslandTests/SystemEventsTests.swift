@@ -1,0 +1,89 @@
+import AppKit
+import Testing
+@testable import NotchIsland
+
+@MainActor
+@Suite("Zdarzenia systemowe")
+struct SystemEventsTests {
+    private func makeModule(_ settings: SettingsStore = .ephemeral()) -> (SystemEventsModule, MockSystemEventsService) {
+        let service = MockSystemEventsService()
+        return (SystemEventsModule(service: service, settings: settings), service)
+    }
+
+    @Test func clipboardIsClassifiedByTypeOnly() {
+        let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        #expect(SystemEventsService.classify([.string, concealed]) == .password)
+        #expect(SystemEventsService.classify([.fileURL, .string]) == .file)
+        #expect(SystemEventsService.classify([.png]) == .image)
+        #expect(SystemEventsService.classify([.string]) == .text)
+        #expect(SystemEventsService.classify([.string, .init("org.nspasteboard.TransientType")]) == nil)
+        #expect(SystemEventsService.classify([]) == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func eventShowsShortActivityAndReplaysForNextOne() async {
+        let (module, service) = makeModule()
+        var updates = module.activityUpdates.makeAsyncIterator()
+        module.start()
+        #expect(service.isRunning)
+
+        service.send(.appLaunched(name: "Safari", bundleURL: nil))
+        guard case .show(let first)? = await updates.next() else { Issue.record("brak aktywności"); return }
+        #expect(first.key == SystemEventsModule.eventKey)
+        #expect(first.lifetime == .timed(SystemEventsModule.eventDuration))
+        #expect(module.compactWidth(for: first) > IslandMetrics.compactSideWidth)
+
+        service.send(.copied(.password, appName: "Hasła", bundleURL: nil))
+        guard case .show(let second)? = await updates.next() else { Issue.record("brak aktywności"); return }
+        #expect(second.id == first.id)
+        #expect(module.eventCount == 2)   // nowe zdarzenie odgrywa animację od nowa
+        #expect(module.lastEvent == .copied(.password, appName: "Hasła", bundleURL: nil))
+
+        module.stop()
+        #expect(!service.isRunning)
+        #expect(await updates.next() == .endAll)
+    }
+
+    @Test func disabledKindsAreIgnored() {
+        let settings = SettingsStore.ephemeral()
+        settings.setEventKind(.clipboard, enabled: false)
+        let (module, service) = makeModule(settings)
+        module.start()
+        service.send(.copied(.text, appName: nil, bundleURL: nil))
+        #expect(module.lastEvent == nil)
+        service.send(.screenUnlocked)
+        #expect(module.lastEvent == .screenUnlocked)
+        module.stop()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func cameraAndMicrophoneStayVisibleWhileInUse() async {
+        let (module, service) = makeModule()
+        var updates = module.activityUpdates.makeAsyncIterator()
+        module.start()
+
+        service.send(.cameraInUse(true))
+        guard case .show(let privacy)? = await updates.next() else { Issue.record("brak aktywności"); return }
+        #expect(privacy.key == SystemEventsModule.privacyKey)
+        #expect(privacy.lifetime == .continuous)
+        service.send(.microphoneInUse(true))
+        _ = await updates.next()
+        #expect(module.isCameraInUse && module.isMicrophoneInUse)
+
+        service.send(.cameraInUse(false))
+        _ = await updates.next()
+        service.send(.microphoneInUse(false))
+        #expect(await updates.next() == .end(key: SystemEventsModule.privacyKey))
+        module.stop()
+    }
+
+    @Test func presentationNeverIncludesCopiedContent() {
+        let password = EventPresentation(.copied(.password, appName: "Hasła", bundleURL: nil))
+        #expect(password.title == "Skopiowano hasło")
+        #expect(password.compactText == "Hasło")
+        #expect(password.subtitle == "z aplikacji Hasła")
+        #expect(EventPresentation(.screenUnlocked).compactText == nil)
+        #expect(EventPresentation.audioSymbol(name: "AirPods Pro użytkownika", bluetooth: true) == "airpodspro")
+        #expect(EventPresentation.audioSymbol(name: "Sony WH-1000XM5", bluetooth: true) == "headphones")
+    }
+}

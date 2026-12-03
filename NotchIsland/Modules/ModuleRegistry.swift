@@ -10,8 +10,9 @@ enum ModuleRegistry {
         modules.append(MusicModule())
         modules.append(HUDModule())
         modules.append(CalendarModule())
-        modules.append(TimerModule())
+        modules.append(TimerModule.shared)
         modules.append(ShelfModule())
+        modules.append(SystemEventsModule())
         modules.append(MonitorModule())
         modules.append(WeatherModule())
         return modules

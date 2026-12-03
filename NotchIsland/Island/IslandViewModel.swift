@@ -16,7 +16,8 @@ enum IslandState: Sendable, Equatable {
 @MainActor
 @Observable
 final class IslandViewModel {
-    static let animation = Animation.spring(response: 0.4, dampingFraction: 0.8)
+    /// Sprężyna z lekkim odbiciem, jak Dynamic Island.
+    static let animation = Animation.spring(response: 0.42, dampingFraction: 0.74)
 
     /// Włączenie i kolejność modułów, opóźnienie hovera.
     let settings: SettingsStore
@@ -32,8 +33,10 @@ final class IslandViewModel {
     /// Aktywność o najwyższym priorytecie; `nil` = nic do pokazania.
     private(set) var currentActivity: Activity?
     private(set) var modules: [any IslandModule] = []
-    /// Moduł pokazany w stanie expanded.
-    var selectedModuleID: String?
+    /// Moduł pokazany w stanie expanded: bieżącej aktywności albo ostatnio aktywny.
+    private(set) var selectedModuleID: String?
+    /// Moduł ostatniej aktywności; hover po jej zakończeniu nadal pokazuje ten moduł.
+    private(set) var lastActiveModuleID: String?
 
     @ObservationIgnored private var queue = ActivityQueue()
     @ObservationIgnored private var runningModuleIDs: Set<String> = []
@@ -71,7 +74,21 @@ final class IslandViewModel {
     }
 
     var selectedModule: (any IslandModule)? {
-        selectedModuleID.flatMap(module(withID:)) ?? enabledModules.first
+        selectedModuleID.flatMap(module(withID:))
+    }
+
+    /// Moduł, który pokazałaby rozwinięta wyspa; `nil` = nic nie jest używane, więc hover
+    /// nie rozwija wyspy.
+    var moduleToExpand: (any IslandModule)? {
+        if let currentModule { return currentModule }
+        guard let lastActiveModuleID, runningModuleIDs.contains(lastActiveModuleID) else { return nil }
+        return module(withID: lastActiveModuleID)
+    }
+
+    /// Szerokość pól obok notcha dla bieżącej aktywności.
+    var compactSideWidth: CGFloat {
+        guard let currentActivity, let currentModule else { return IslandMetrics.compactSideWidth }
+        return currentModule.compactWidth(for: currentActivity)
     }
 
     /// Moduł przyjmujący upuszczane pliki (pierwszy włączony).
@@ -173,6 +190,7 @@ final class IslandViewModel {
         if next != currentActivity {
             withAnimation(Self.animation) { currentActivity = next }
         }
+        if let next { lastActiveModuleID = next.moduleID }
         scheduleExpiry()
     }
 
@@ -211,7 +229,7 @@ final class IslandViewModel {
         case .collapsed:
             notchSize
         case .compact:
-            CGSize(width: notchSize.width + 2 * IslandMetrics.compactSideWidth, height: notchSize.height)
+            CGSize(width: notchSize.width + 2 * compactSideWidth, height: notchSize.height)
         case .expanded:
             CGSize(
                 width: max(IslandMetrics.expandedMinWidth, notchSize.width + 2 * IslandMetrics.compactSideWidth),
@@ -280,8 +298,9 @@ final class IslandViewModel {
     private func setExpanded(_ expanded: Bool) {
         guard expanded != isExpanded else { return }
         if expanded {
-            // Rozwinięta wyspa pokazuje moduł bieżącej aktywności, jeśli jest.
-            selectedModuleID = currentActivity?.moduleID ?? selectedModuleID ?? enabledModules.first?.id
+            // Tylko to, co jest używane: bez aktywności (bieżącej albo ostatniej) nie rozwijamy.
+            guard let module = moduleToExpand else { return }
+            selectedModuleID = module.id
         }
         withAnimation(Self.animation) { isExpanded = expanded }
     }

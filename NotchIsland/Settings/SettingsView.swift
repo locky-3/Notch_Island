@@ -17,6 +17,12 @@ struct SettingsView: View {
             Tab("Muzyka", systemImage: "music.note") {
                 MusicSettingsView(settings: settings)
             }
+            Tab("Zdarzenia", systemImage: "sparkles") {
+                EventsSettingsView(settings: settings)
+            }
+            Tab("Minutnik", systemImage: "timer") {
+                TimerSettingsView(settings: settings)
+            }
             Tab("Pogoda", systemImage: "cloud.sun") {
                 WeatherSettingsView(settings: settings, permissions: permissions)
             }
@@ -245,6 +251,47 @@ private struct MusicSettingsView: View {
             }
             .pickerStyle(.radioGroup)
             Text("Automatycznie: MediaRemote (także przeglądarki), a gdy nie działa — AppleScript dla Spotify i Muzyki. Tylko AppleScript: wyłącznie Spotify i Muzyka.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct EventsSettingsView: View {
+    let settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section("Pokazuj na wyspie") {
+                ForEach(SystemEventKind.allCases) { kind in
+                    Toggle(kind.title, isOn: Binding(
+                        get: { settings.isEventKindEnabled(kind) },
+                        set: { settings.setEventKind(kind, enabled: $0) }
+                    ))
+                }
+            }
+            Text("Działa, gdy moduł „Zdarzenia systemowe” jest włączony w zakładce Moduły. Ze schowka czytamy tylko rodzaj danych (tekst, obraz, plik, hasło), nigdy treść.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct TimerSettingsView: View {
+    @Bindable var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section("Pomodoro") {
+                Stepper("Skupienie: \(settings.timerFocusMinutes) min", value: $settings.timerFocusMinutes, in: TimerState.minuteRange)
+                Stepper("Krótka przerwa: \(settings.timerShortBreakMinutes) min", value: $settings.timerShortBreakMinutes, in: TimerState.minuteRange)
+                Stepper("Długa przerwa (co 4. cykl): \(settings.timerLongBreakMinutes) min", value: $settings.timerLongBreakMinutes, in: TimerState.minuteRange)
+            }
+            Text("Minutnik i Pomodoro uruchamiasz z ikony NotchIsland na pasku menu. Na wyspie widać tylko trwające odliczanie.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
