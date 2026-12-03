@@ -8,10 +8,12 @@ permissions:
 jobs:
   macos:
     runs-on: macos-15
-    env:
-      DERIVED_DATA_PATH: ${{ runner.temp }}/NotchIsland-DerivedData
 
     steps:
+      # Kontekst `runner` nie działa w `env` joba, dlatego ścieżkę ustawiamy w kroku.
+      - name: Set DerivedData path
+        run: echo "DERIVED_DATA_PATH=$RUNNER_TEMP/NotchIsland-DerivedData" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
