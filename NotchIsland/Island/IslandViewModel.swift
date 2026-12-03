@@ -18,6 +18,9 @@ enum IslandState: Sendable, Equatable {
 final class IslandViewModel {
     /// Sprężyna z lekkim odbiciem, jak Dynamic Island.
     static let animation = Animation.spring(response: 0.42, dampingFraction: 0.74)
+    /// Zwijanie bez odbicia: sprężyna z odbiciem na chwilę zwężała wyspę bardziej niż notch,
+    /// a wtedy obok sprzętowego wycięcia było widać jego krawędź.
+    static let shrinkAnimation = Animation.spring(response: 0.34, dampingFraction: 1.0)
 
     /// Włączenie i kolejność modułów, opóźnienie hovera.
     let settings: SettingsStore
@@ -89,6 +92,11 @@ final class IslandViewModel {
     var compactSideWidth: CGFloat {
         guard let currentActivity, let currentModule else { return IslandMetrics.compactSideWidth }
         return currentModule.compactWidth(for: currentActivity)
+    }
+
+    private func compactWidth(of activity: Activity?) -> CGFloat {
+        guard let activity, let module = module(withID: activity.moduleID) else { return IslandMetrics.compactSideWidth }
+        return module.compactWidth(for: activity)
     }
 
     /// Moduł przyjmujący upuszczane pliki (pierwszy włączony).
@@ -188,7 +196,8 @@ final class IslandViewModel {
         queue.removeExpired(now: date)
         let next = queue.current(now: date) { settings.modulePriority($0) }
         if next != currentActivity {
-            withAnimation(Self.animation) { currentActivity = next }
+            let shrinks = next == nil || (currentActivity != nil && compactWidth(of: next) < compactSideWidth)
+            withAnimation(shrinks ? Self.shrinkAnimation : Self.animation) { currentActivity = next }
         }
         // Tylko trwające aktywności (muzyka, minutnik, półka) zostają „ostatnio używanym” modułem;
         // krótkie zdarzenia i alerty po zniknięciu nie wracają przy najechaniu.
@@ -277,7 +286,7 @@ final class IslandViewModel {
         } else {
             guard isFileDragNear else { return }
             isDropTargeted = false
-            withAnimation(Self.animation) { isFileDragNear = false }
+            withAnimation(Self.shrinkAnimation) { isFileDragNear = false }
         }
     }
 
@@ -317,6 +326,6 @@ final class IslandViewModel {
             guard let module = moduleToExpand else { return }
             selectedModuleID = module.id
         }
-        withAnimation(Self.animation) { isExpanded = expanded }
+        withAnimation(expanded ? Self.animation : Self.shrinkAnimation) { isExpanded = expanded }
     }
 }
