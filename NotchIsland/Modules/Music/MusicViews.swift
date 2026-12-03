@@ -87,6 +87,7 @@ final class VisualizerBarsView: NSView {
 
     private let bars: [CALayer] = (0..<barCount).map { _ in CALayer() }
     private(set) var isAnimating = false
+    private var spaceObserver: NSObjectProtocol?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -126,6 +127,33 @@ final class VisualizerBarsView: NSView {
         CATransaction.setAnimationDuration(0.4)
         bars.forEach { $0.backgroundColor = cgColor }
         CATransaction.commit()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NSWorkspace.shared.notificationCenter
+        if window == nil {
+            if let spaceObserver { center.removeObserver(spaceObserver) }
+            spaceObserver = nil
+        } else if spaceObserver == nil {
+            spaceObserver = center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restoreWaveIfNeeded() }
+            }
+        }
+        restoreWaveIfNeeded()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        restoreWaveIfNeeded()
+    }
+
+    /// System potrafi zdjąć nieskończone animacje warstw (np. przy zmianie biurka);
+    /// wtedy słupki stałyby nieruchomo jako kropki. Dodajemy je z powrotem.
+    func restoreWaveIfNeeded() {
+        guard isAnimating, bars.contains(where: { $0.animation(forKey: "wave") == nil }) else { return }
+        isAnimating = false
+        setAnimating(true)
     }
 
     func setAnimating(_ animating: Bool) {
