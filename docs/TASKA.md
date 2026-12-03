@@ -210,7 +210,7 @@ Przygotuj wydanie open source:
 - LICENSE (MIT), CONTRIBUTING.md, szablony issue (bug, feature)
 ```
 
-### [ ] 3.6 · Claude Code · zależy od: 3.5
+### [x] 3.6 · Claude Code · zależy od: 3.5
 ```
 Sprofiluj aplikację w Instruments (Time Profiler, Leaks, Energy Log) w trzech scenariuszach:
 spoczynek, odtwarzanie muzyki, rozwinięta wyspa. Cel: CPU < 1% w spoczynku, < 5% przy

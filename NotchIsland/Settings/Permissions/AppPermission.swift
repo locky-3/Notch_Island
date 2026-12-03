@@ -169,8 +169,13 @@ final class SystemPermissionChecker: PermissionChecking {
     nonisolated private static func automationStatus(askIfNeeded: Bool) -> PermissionStatus {
         var statuses: [PermissionStatus] = []
         for bundleID in automationTargets {
-            let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
-            let result = AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, askIfNeeded)
+            // Własny AEDesc zamiast NSAppleEventDescriptor(bundleIdentifier:), który przy każdym
+            // wywołaniu gubi 112 bajtów (wyciek w Foundation, widoczny w `leaks`).
+            var target = AEDesc()
+            let bytes = Array(bundleID.utf8)
+            guard AECreateDesc(DescType(typeApplicationBundleID), bytes, bytes.count, &target) == noErr else { continue }
+            defer { AEDisposeDesc(&target) }
+            let result = AEDeterminePermissionToAutomateTarget(&target, typeWildCard, typeWildCard, askIfNeeded)
             switch Int(result) {
             case Int(noErr): statuses.append(.granted)
             case Int(errAEEventNotPermitted): statuses.append(.denied)

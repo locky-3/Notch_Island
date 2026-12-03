@@ -45,19 +45,87 @@ struct MusicVisualizer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isPlaying || reduceMotion)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0..<4) { index in
-                    let height = isPlaying && !reduceMotion
-                        ? 4 + 10 * abs(sin(time * (5 + Double(index)) + Double(index)))
-                        : 4.0
-                    Capsule().fill(.primary).frame(width: 2, height: height)
-                }
-            }
-            .frame(height: 14)
+        VisualizerBars(isAnimating: isPlaying && !reduceMotion)
+            .frame(width: VisualizerBarsView.width, height: VisualizerBarsView.height)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Słupki animowane przez Core Animation: klatki liczy serwer renderowania, nie aplikacja.
+/// Wersja na TimelineView (24 klatki/s) kosztowała ok. 4% CPU przez cały czas grania muzyki.
+private struct VisualizerBars: NSViewRepresentable {
+    let isAnimating: Bool
+
+    func makeNSView(context: Context) -> VisualizerBarsView { VisualizerBarsView() }
+
+    func updateNSView(_ view: VisualizerBarsView, context: Context) {
+        view.setAnimating(isAnimating)
+    }
+}
+
+final class VisualizerBarsView: NSView {
+    static let width: CGFloat = 14
+    static let height: CGFloat = 14
+    private static let barWidth: CGFloat = 2
+    private static let restingHeight: CGFloat = 4
+    /// Różne okresy słupków, żeby ruch nie wyglądał na zsynchronizowany.
+    private static let durations: [CFTimeInterval] = [0.42, 0.55, 0.37, 0.61]
+
+    private let bars: [CALayer] = durations.map { _ in CALayer() }
+    private(set) var isAnimating = false
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for bar in bars {
+            bar.backgroundColor = NSColor.white.cgColor
+            bar.cornerRadius = Self.barWidth / 2
+            layer?.addSublayer(bar)
         }
-        .accessibilityHidden(true)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: Self.width, height: Self.height) }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let spacing = (bounds.width - Self.barWidth * CGFloat(bars.count)) / CGFloat(bars.count - 1)
+        for (index, bar) in bars.enumerated() {
+            bar.bounds = CGRect(x: 0, y: 0, width: Self.barWidth, height: Self.height)
+            bar.position = CGPoint(x: Self.barWidth / 2 + CGFloat(index) * (Self.barWidth + spacing), y: bounds.midY)
+            if !isAnimating { bar.transform = Self.resting }
+        }
+        CATransaction.commit()
+    }
+
+    func setAnimating(_ animating: Bool) {
+        guard animating != isAnimating else { return }
+        isAnimating = animating
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, bar) in bars.enumerated() {
+            bar.removeAllAnimations()
+            bar.transform = Self.resting
+            guard animating else { continue }
+            let animation = CABasicAnimation(keyPath: "transform.scale.y")
+            animation.fromValue = Self.restingHeight / Self.height
+            animation.toValue = 1
+            animation.duration = Self.durations[index]
+            animation.autoreverses = true
+            animation.repeatCount = .infinity
+            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animation.timeOffset = Self.durations[index] * Double(index) / 2
+            bar.add(animation, forKey: "level")
+        }
+        CATransaction.commit()
+    }
+
+    private static var resting: CATransform3D {
+        CATransform3DMakeScale(1, restingHeight / height, 1)
     }
 }
 
