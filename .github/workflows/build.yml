@@ -48,3 +48,27 @@ jobs:
           xcodebuild -scheme NotchIsland -configuration Debug
           -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA_PATH"
           CODE_SIGNING_ALLOWED=NO test
+
+      # Gotowa aplikacja do pobrania z każdego przebiegu (Actions → przebieg → Artifacts
+      # albo `gh run download`). Podpis ad-hoc: bez niego macOS na Apple Silicon jej nie uruchomi.
+      - name: Build app for download
+        if: github.event_name == 'push'
+        run: >
+          xcodebuild -scheme NotchIsland -configuration Release
+          -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/Release"
+          CODE_SIGN_IDENTITY=- build
+
+      - name: Package app
+        if: github.event_name == 'push'
+        run: |
+          app="$RUNNER_TEMP/Release/Build/Products/Release/NotchIsland.app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/NotchIsland.zip"
+
+      - name: Upload app
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotchIsland-${{ github.sha }}
+          path: ${{ runner.temp }}/NotchIsland.zip
+          retention-days: 30
