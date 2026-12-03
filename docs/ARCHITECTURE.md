@@ -46,6 +46,18 @@ Reguła przełączania w trybie „Automatycznie”: jeśli adapter nie przyśle
 
 `Vendor/mediaremote-adapter` to submoduł git. Klonuj z `--recursive` albo uruchom `git submodule update --init`, a w CI użyj `actions/checkout` z `submodules: true`. Target `MediaRemoteAdapter` w `project.yml` buduje framework ze źródeł (bez CMake). Framework jest osadzony w `Contents/Frameworks`, ale **nie** linkowany, a skrypt leży w `Contents/Resources`. Gdy którejś części brakuje, provider zgłasza `.unavailable` i od razu działa AppleScript.
 
+## Klawisze głośności i jasności (`Services/MediaKeys/`)
+
+`SystemMediaKeyService.shared` (protokół `MediaKeyServicing`, atrapa `MockMediaKeyService`) przechwytuje klawisze specjalne przez `CGEventTap` (sesja, NX_SYSDEFINED, subtype 8).
+
+- **Start i stop:** moduł HUD wywołuje `start()` przy włączeniu i `stop()` przy wyłączeniu. Bez `start()` tapa nie ma, a wszystkie klawisze obsługuje system.
+- **Pierwszy `start()` bez uprawnienia Dostępności:** pokazuje okno z instrukcją. Nadanie uprawnienia wykrywa bez restartu (powiadomienie systemowe, a w zapasie sprawdzanie co 1 s, tylko podczas oczekiwania).
+- **Zdarzenia dla HUD:** `events()` daje każdemu subskrybentowi własny `AsyncStream<HUDEvent>`, czyli `.volume(level:isMuted:)` albo `.brightness(level:)`. Wartości są w skali 0…1.
+- **Kiedy zdarzenie jest zjadane** (rozstrzyga `MediaKeyHandler`): tylko gdy umiemy zmienić wartość sami. Urządzenie bez regulacji głośności (np. HDMI) albo brak DisplayServices oznacza, że zdarzenie idzie do systemu. Przy jasności HUD dostaje wtedy wartość odczytaną 150 ms po zmianie systemowej.
+- **Kroki:** 1/16 skali, z Shift+Option 1/64, z przyciąganiem do siatki (`LevelStep`). Głośniej przy wyciszeniu najpierw wyłącza wyciszenie.
+- **Kontrolery:** `CoreAudioVolumeController` obsługuje `VirtualMainVolume` i `Mute` domyślnego wyjścia oraz śledzi zmianę urządzenia. `DisplayServicesBrightnessController` używa prywatnego frameworka ładowanego przez `dlopen` i działa tylko na wbudowanym ekranie.
+- **Uprawnienia przy buildach:** buildy podpisane ad-hoc tracą uprawnienie Dostępności po każdej zmianie binarki. Do pracy nad HUD podpisuj certyfikatem „Apple Development” (zob. `project.yml`).
+
 ## Jak dodać nowy moduł
 
 Przykład: moduł `Battery`. Pełny działający wzór to `Modules/Demo/DemoModule.swift`.

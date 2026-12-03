@@ -94,7 +94,7 @@ Cache DerivedData. Uruchamiaj na push i pull_request.
 
 ## Etap 2 — v0.2
 
-### [ ] 2.1–2.2 · Claude Code · zależy od: 1.7, 1.8
+### [x] 2.1–2.2 · Claude Code · zależy od: 1.7, 1.8
 ```
 Zbuduj Services/MediaKeys/:
 - MediaKeyService: CGEventTap (kCGSessionEventTap, typ NX_SYSDEFINED, subtype 8),
