@@ -36,6 +36,8 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
+        NSCalendarsFullAccessUsageDescription: NotchIsland pokazuje dzisiejsze wydarzenia i odlicza czas do spotkań.
+        NSRemindersFullAccessUsageDescription: NotchIsland pokazuje niezakończone przypomnienia i pozwala je odhaczać.
         NSAppleEventsUsageDescription: NotchIsland potrzebuje dostępu do Spotify i Muzyki, aby wyświetlać i sterować odtwarzaniem.
         NSHumanReadableCopyright: "MIT License"
     entitlements:

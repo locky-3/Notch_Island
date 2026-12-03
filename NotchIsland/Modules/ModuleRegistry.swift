@@ -9,6 +9,7 @@ enum ModuleRegistry {
         modules.append(BatteryModule())
         modules.append(MusicModule())
         modules.append(HUDModule())
+        modules.append(CalendarModule())
         modules.append(ShelfModule())
         return modules
     }

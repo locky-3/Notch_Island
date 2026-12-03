@@ -120,7 +120,7 @@ compactTrailing: pasek 80×6 z animowaną wartością. #Preview z mockiem.
 Zarejestruj moduł w ModuleRegistry.swift.
 ```
 
-### [ ] 2.4 · Codex · zależy od: 1.7, 1.8
+### [x] 2.4 · Codex · zależy od: 1.7, 1.8
 ```
 CalendarService: EventKit, requestFullAccessToEvents i requestFullAccessToReminders
 dopiero przy włączeniu modułu; klucze NSCalendarsFullAccessUsageDescription
