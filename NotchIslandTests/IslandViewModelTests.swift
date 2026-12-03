@@ -12,12 +12,14 @@ struct IslandViewModelTests {
         auxiliaryTopRightArea: CGRect(x: 848.5, y: 950, width: 663.5, height: 32)
     )
 
-    @Test func collapsedIslandCoversNotchExactly() {
+    @Test func collapsedIslandHidesBehindNotch() {
         let model = IslandViewModel(settings: .ephemeral())
         model.updateGeometry(Self.notchedScreen)
         #expect(model.state == .collapsed)
-        #expect(model.bodySize == CGSize(width: 185, height: 32))
-        #expect(model.shapeSize.width == 185 + 2 * IslandMetrics.notchEarRadius)
+        let inset = IslandMetrics.collapsedInset
+        #expect(model.bodySize == CGSize(width: 185 - 2 * inset, height: 32 - inset))
+        #expect(model.topCornerRadius == 0)   // bez uszu obok sprzętowego notcha
+        #expect(model.shapeSize.width <= 185)
     }
 
     private static func activity(_ key: String = "alert", lifetime: ActivityLifetime = .continuous) -> Activity {

@@ -9,9 +9,11 @@ enum IslandMetrics {
     /// Wysokość treści pod notchem w stanie expanded.
     static let expandedContentHeight: CGFloat = 132
     /// Promień wklęsłych górnych rogów przy notchu (na ekranie bez notcha: 0).
-    static let notchEarRadius: CGFloat = 6
+    static let notchEarRadius: CGFloat = 5
+    /// O ile zwinięta wyspa jest mniejsza od notcha z każdej strony (i od dołu).
+    static let collapsedInset: CGFloat = 1.5
     /// Promień dolnych rogów notcha.
-    static let notchBottomRadius: CGFloat = 10
+    static let notchBottomRadius: CGFloat = 9
     static let expandedBottomRadius: CGFloat = 26
     /// Odstęp treści od krawędzi rozwiniętej wyspy.
     static let expandedPadding: CGFloat = 18

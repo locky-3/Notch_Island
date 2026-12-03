@@ -18,12 +18,8 @@ final class NotchWindowController {
     /// Trwa przeciąganie pliku: kursorem steruje logika strefy upuszczania, nie hover.
     private var isFileDragging = false
     private var screenObserver: NSObjectProtocol?
-    private var spaceObserver: NSObjectProtocol?
-    /// Rośnie przy każdej zmianie biurka; anuluje wcześniejsze pojawianie się panelu.
-    private var spaceSwitchGeneration = 0
-
-    /// Czas przejścia między biurkami, po którym wyspa wraca.
-    static let spaceSwitchDelay: TimeInterval = 0.32
+    /// Stała przestrzeń nad biurkami: wyspa nie odjeżdża z pulpitem przy ich przełączaniu.
+    private var islandSpace: IslandSpace?
 
     /// Wyspa ukryta, bo ekran nie ma notcha, a ustawienia każą wtedy jej nie pokazywać.
     private var isHiddenOnThisScreen = false
@@ -50,13 +46,8 @@ final class NotchWindowController {
             MainActor.assumeIsolated { self?.updateLayout() }
         }
 
-        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.activeSpaceDidChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.activeSpaceChanged() }
-        }
+        islandSpace = IslandSpace()
+        islandSpace?.add(panel)
 
         model.setModules(ModuleRegistry.makeModules())
         observeSettings()
@@ -83,29 +74,10 @@ final class NotchWindowController {
         fileDragMonitor = nil
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         screenObserver = nil
-        if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
-        spaceObserver = nil
-        panel.alphaValue = 1
+        islandSpace?.remove(panel)
+        islandSpace?.invalidate()
+        islandSpace = nil
         panel.orderOut(nil)
-    }
-
-    /// Panel jest na wszystkich biurkach i nie przesuwa się z nimi, więc podczas przejścia
-    /// szeroka wyspa wyglądała jak czarne miejsce czekające na nowy pulpit. Chowamy ją
-    /// natychmiast i pokazujemy płynnie, gdy nowe biurko już stoi.
-    private func activeSpaceChanged() {
-        spaceSwitchGeneration += 1
-        let generation = spaceSwitchGeneration
-        panel.alphaValue = 0
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.spaceSwitchDelay) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, generation == self.spaceSwitchGeneration else { return }
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.22
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    self.panel.animator().alphaValue = 1
-                }
-            }
-        }
     }
 
     private func updateLayout() {
@@ -125,6 +97,7 @@ final class NotchWindowController {
             panel.orderOut(nil)
         } else if !panel.isVisible {
             panel.orderFrontRegardless()
+            islandSpace?.add(panel)
         }
     }
 

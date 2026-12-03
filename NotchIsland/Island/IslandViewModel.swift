@@ -216,7 +216,9 @@ final class IslandViewModel {
         hasNotch = geometry.hasNotch
     }
 
-    var topCornerRadius: CGFloat { hasNotch ? IslandMetrics.notchEarRadius : 0 }
+    /// Uszy tylko, gdy wyspa wychodzi poza notch. Zwinięta nie rysuje nic obok sprzętowego
+    /// wycięcia (inaczej widać czarną obwódkę, po której poznać, że to nie notch).
+    var topCornerRadius: CGFloat { hasNotch && state != .collapsed ? IslandMetrics.notchEarRadius : 0 }
 
     var bottomCornerRadius: CGFloat {
         switch state {
@@ -229,7 +231,11 @@ final class IslandViewModel {
     var bodySize: CGSize {
         switch state {
         case .collapsed:
-            notchSize
+            // Na ekranie z notchem lekko mniejsza niż wycięcie: prostokąt z pasków menu bywa
+            // o włos szerszy od fizycznego notcha, a zwinięta wyspa ma być całkiem za nim.
+            hasNotch
+                ? CGSize(width: notchSize.width - 2 * IslandMetrics.collapsedInset, height: notchSize.height - IslandMetrics.collapsedInset)
+                : notchSize
         case .compact:
             CGSize(width: notchSize.width + 2 * compactSideWidth, height: notchSize.height)
         case .expanded:
