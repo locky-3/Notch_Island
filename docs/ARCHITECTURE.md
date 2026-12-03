@@ -1,0 +1,111 @@
+# NotchIsland — architektura
+
+Wyspa to jedno okno (`NotchPanel`) nad notchem. Moduły zgłaszają **aktywności**, a `IslandViewModel` wybiera tę o najwyższym priorytecie i pokazuje jej widoki obok notcha. Kontekst i plan: [PLAN.md](PLAN.md). Zasady kodu: [CLAUDE.md](../CLAUDE.md).
+
+```text
+Serwis (API systemu) → Moduł (IslandModule) → ActivityUpdate → IslandViewModel (ActivityQueue) → IslandView
+```
+
+## Warstwy
+
+| Folder | Co tu jest |
+| --- | --- |
+| `App/` | `NotchIslandApp` (menu w pasku menu, okno Ustawień), `AppDelegate` (start okna wyspy) |
+| `Window/` | `NotchPanel` (panel nad paskiem menu), `NotchGeometry` (położenie notcha albo pigułki 200×32), `NotchWindowController` (pozycja, przepuszczanie kliknięć, hover), `MouseTracker` |
+| `Island/` | `IslandShape`, `IslandView`, `IslandViewModel`, `IslandMetrics`, `Activity`, `ActivityQueue` |
+| `Modules/` | `IslandModule.swift` (protokół + `ActivityChannel`), `ModuleRegistry.swift`, foldery modułów |
+| `Services/` | Serwisy systemowe: protokół + implementacja + mock |
+
+### Stany wyspy
+
+- **collapsed**: czarny kształt notcha. Nie ma żadnej aktywności.
+- **compact**: jest aktywność. Notch poszerza się o `IslandMetrics.compactSideWidth` z każdej strony, a po bokach pokazuje `compactLeading` i `compactTrailing` modułu.
+- **expanded**: wyspa rozwija się 150 ms po najechaniu kursorem i zwija od razu po zjechaniu. Pokazuje `expandedView()` wybranego modułu, a gdy włączonych modułów jest kilka, u góry są zakładki.
+
+Kliknięcia przechodzą do aplikacji pod spodem, dopóki kursor nie jest nad kształtem wyspy. Kontroler przełącza wtedy `ignoresMouseEvents`.
+
+### Wybór aktywności (`ActivityQueue`)
+
+1. Wyższy `ActivityPriority`: `.highest` (HUD) > `.high` (alerty) > `.medium` (muzyka, spotkanie) > `.low` (timer, półka).
+2. Przy tym samym priorytecie aktywność czasowa (`.timed`) przed ciągłą (`.continuous`), czyli krótkie przerywają ciągłe.
+3. Wyższy `priority` modułu (później kolejność z ustawień).
+4. Nowsza.
+
+Aktywność czasowa znika sama, a jej ponowne zgłoszenie z tym samym kluczem liczy czas od nowa. Wtedy wraca ciągła aktywność o najwyższym priorytecie. View model trzyma tylko jeden timer, do najbliższego wygaśnięcia, i nie ma go wcale, gdy aktywności czasowych brak.
+
+## Jak dodać nowy moduł
+
+Przykład: moduł `Battery`. Pełny działający wzór to `Modules/Demo/DemoModule.swift`.
+
+1. **Serwis** (jeśli moduł czyta dane z systemu): `Services/Power/` z protokołem `PowerService`, implementacją i mockiem do testów oraz podglądów. Nie zaczynaj nasłuchu w `init`, tylko w `start()`.
+
+2. **Moduł**: `Modules/Battery/BatteryModule.swift`.
+
+   ```swift
+   import SwiftUI
+
+   @MainActor
+   @Observable
+   final class BatteryModule: IslandModule {
+       let id = "battery"            // unikalny, stały
+       let name = "Bateria"
+       let systemImage = "battery.100percent"
+       var priority = 0              // remis między aktywnościami o tym samym priorytecie
+       var isEnabled = true
+
+       @ObservationIgnored private let activities = ActivityChannel(moduleID: "battery")
+       var activityUpdates: AsyncStream<ActivityUpdate> { activities.updates }
+
+       private let service: any PowerService
+       init(service: any PowerService = SystemPowerService()) { self.service = service }
+
+       func start() {
+           // uruchom serwis, a przy zdarzeniu zgłoś aktywność:
+           // activities.show("charging", priority: .high, lifetime: .timed(.seconds(3)))
+       }
+
+       func stop() {
+           // zatrzymaj serwis i timery; aktywności modułu view model usuwa sam
+       }
+
+       func compactLeading(for activity: Activity) -> some View {
+           Image(systemName: "battery.100percent.bolt").foregroundStyle(.green)
+       }
+
+       func compactTrailing(for activity: Activity) -> some View {
+           Text("80%").font(.caption2).foregroundStyle(.white)
+       }
+
+       func expandedView() -> some View {
+           BatteryExpandedView(module: self)
+       }
+   }
+   ```
+
+   - `activity.key` mówi, którą aktywność rysujesz (np. `"charging"` albo `"lowBattery"`).
+   - Ciągłą aktywność kończysz przez `activities.end("key")`, a wszystkie naraz przez `activities.endAll()`.
+   - Pola compact mają szerokość `IslandMetrics.compactSideWidth` i wysokość notcha. Widok expanded dostaje obszar pod notchem z gotowymi marginesami.
+   - Wyspa jest zawsze czarna, a widoki expanded działają w `colorScheme` `.dark`.
+   - Dodaj `#Preview` dla widoków z mockiem serwisu.
+
+3. **Rejestracja**: jedna linia w `Modules/ModuleRegistry.swift`:
+
+   ```swift
+   modules.append(BatteryModule())
+   ```
+
+4. **Uprawnienia i Info.plist**: klucze `NS…UsageDescription` dodaje się w `project.yml` (`targets.NotchIsland.info.properties`), nie w `Info.plist`. O uprawnienie proś dopiero w `start()`.
+
+5. **Projekt i weryfikacja**:
+
+   ```sh
+   xcodegen generate
+   xcodebuild -scheme NotchIsland -configuration Debug build
+   xcodebuild -scheme NotchIsland test
+   ```
+
+   Testy piszemy w Swift Testing (`import Testing`, `@testable import NotchIsland`) w `NotchIslandTests/`. Logikę modułu (progi, wybór zdarzeń) testuj na mocku serwisu.
+
+### Czego nie zmieniać w zadaniu modułu
+
+`IslandModule.swift`, `IslandViewModel.swift`, `ActivityQueue.swift` i pliki innych modułów należą do wspólnego API. Jeśli potrzebujesz w nich zmiany, opisz ją w PR.
