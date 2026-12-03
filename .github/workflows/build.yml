@@ -1,0 +1,47 @@
+name: Build and test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    env:
+      DERIVED_DATA_PATH: ${{ runner.temp }}/NotchIsland-DerivedData
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Identify Xcode version
+        id: xcode
+        run: echo "version=$(xcodebuild -version | paste -sd '-' -)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache DerivedData
+        uses: actions/cache@v5
+        with:
+          path: ${{ env.DERIVED_DATA_PATH }}
+          key: derived-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('project.yml', 'NotchIsland/**', 'NotchIslandTests/**') }}
+          restore-keys: |
+            derived-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.version }}-
+
+      - name: Build
+        run: >
+          xcodebuild -scheme NotchIsland -configuration Debug
+          -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA_PATH"
+          CODE_SIGNING_ALLOWED=NO build
+
+      - name: Test
+        run: >
+          xcodebuild -scheme NotchIsland -configuration Debug
+          -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA_PATH"
+          CODE_SIGNING_ALLOWED=NO test
