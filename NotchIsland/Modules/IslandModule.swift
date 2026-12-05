@@ -46,6 +46,11 @@ protocol IslandModule: AnyObject {
     /// do niego, jak Dynamic Island: krótkie zdarzenie to niska pigułka, odtwarzacz to pełna karta.
     var expandedSize: CGSize { get }
 
+    /// Czy aktywność pokazuje się od razu jako krótka, rozwinięta karta (bez najechania),
+    /// jak alerty Dynamic Island („Połączono AirPods”). Domyślnie `false`: zwykła aktywność
+    /// siedzi obok notcha. Karta zwija się sama, gdy aktywność się kończy.
+    func presentsExpanded(_ activity: Activity) -> Bool
+
     /// Widok na lewo od notcha (stan compact), w polu o szerokości `compactWidth(for:)`.
     @ViewBuilder func compactLeading(for activity: Activity) -> CompactLeading
     /// Widok na prawo od notcha (stan compact).
@@ -61,6 +66,7 @@ extension IslandModule {
     var isEnabledByDefault: Bool { permissions.isEmpty }
     func compactWidth(for activity: Activity) -> CGFloat { IslandMetrics.compactSideWidth }
     var expandedSize: CGSize { CGSize(width: IslandMetrics.expandedMinWidth, height: IslandMetrics.expandedContentHeight) }
+    func presentsExpanded(_ activity: Activity) -> Bool { false }
 
     func anyCompactLeading(for activity: Activity) -> AnyView { AnyView(compactLeading(for: activity)) }
     func anyCompactTrailing(for activity: Activity) -> AnyView { AnyView(compactTrailing(for: activity)) }

@@ -56,7 +56,7 @@ final class IslandViewModel {
     }
 
     var state: IslandState {
-        if isExpanded || isFileDragNear { return .expanded }
+        if isExpanded || isFileDragNear || isPresentingAlert { return .expanded }
         if currentActivity != nil { return .compact }
         return .collapsed
     }
@@ -77,7 +77,17 @@ final class IslandViewModel {
     }
 
     var selectedModule: (any IslandModule)? {
-        selectedModuleID.flatMap(module(withID:))
+        // Alert rozwinięty bez najechania pokazuje moduł, który go zgłosił.
+        if isPresentingAlert, !isExpanded, !isFileDragNear { return currentModule }
+        return selectedModuleID.flatMap(module(withID:))
+    }
+
+    /// Bieżąca aktywność to krótki alert pokazywany od razu jako rozwinięta karta.
+    var isPresentingAlert: Bool { presentsExpanded(currentActivity) }
+
+    private func presentsExpanded(_ activity: Activity?) -> Bool {
+        guard let activity, let module = module(withID: activity.moduleID) else { return false }
+        return module.presentsExpanded(activity)
     }
 
     /// Moduł, który pokazałaby rozwinięta wyspa; `nil` = nic nie jest używane, więc hover
@@ -196,7 +206,9 @@ final class IslandViewModel {
         queue.removeExpired(now: date)
         let next = queue.current(now: date) { settings.modulePriority($0) }
         if next != currentActivity {
-            let shrinks = next == nil || (currentActivity != nil && compactWidth(of: next) < compactSideWidth)
+            let shrinks = next == nil
+                || (isPresentingAlert && !presentsExpanded(next))
+                || (currentActivity != nil && compactWidth(of: next) < compactSideWidth)
             withAnimation(shrinks ? Self.shrinkAnimation : Self.animation) { currentActivity = next }
         }
         // Tylko trwające aktywności (muzyka, minutnik, półka) zostają „ostatnio używanym” modułem;

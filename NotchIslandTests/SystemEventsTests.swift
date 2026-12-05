@@ -84,6 +84,62 @@ struct SystemEventsTests {
         #expect(password.subtitle == "z aplikacji Hasła")
         #expect(EventPresentation(.screenUnlocked).compactText == nil)
         #expect(EventPresentation.audioSymbol(name: "AirPods Pro użytkownika", bluetooth: true) == "airpodspro")
+        // Szerokość pola dopasowana do napisu, w granicach.
+        let short = EventPresentation.compactSideWidth(for: "Notes")
+        let long = EventPresentation.compactSideWidth(for: "Ustawienia systemowe")
+        #expect(short < long)
+        #expect(short >= 52 && long <= 132)
+        #expect(EventPresentation.compactSideWidth(for: nil) == IslandMetrics.compactSideWidth)
         #expect(EventPresentation.audioSymbol(name: "Sony WH-1000XM5", bluetooth: true) == "headphones")
+    }
+}
+
+@MainActor
+@Suite("Karta zdarzenia")
+struct SystemEventAlertTests {
+    private static let notchedScreen = NotchGeometry(
+        screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+        safeAreaTop: 32,
+        auxiliaryTopLeftArea: CGRect(x: 0, y: 950, width: 663.5, height: 32),
+        auxiliaryTopRightArea: CGRect(x: 848.5, y: 950, width: 663.5, height: 32)
+    )
+
+    @Test func appLaunchDropsDownAsFittedCardWithoutHover() {
+        let model = IslandViewModel(settings: .ephemeral())
+        model.updateGeometry(Self.notchedScreen)
+        let service = MockSystemEventsService()
+        let events = SystemEventsModule(service: service, settings: .ephemeral())
+        model.setModules([events])
+        service.send(.appLaunched(name: "Calculator", bundleURL: nil))
+        let launch = Activity(moduleID: events.id, key: SystemEventsModule.eventKey, priority: .medium, lifetime: .timed(.seconds(2.5)))
+        model.apply(.show(launch), from: events.id)
+
+        #expect(model.state == .expanded)            // bez najechania
+        #expect(model.selectedModule?.id == events.id)
+        #expect(model.bodySize.height == 32 + EventPresentation.alertHeight)
+        #expect(model.bodySize.width < IslandMetrics.expandedMinWidth)
+
+        model.apply(.end(key: SystemEventsModule.eventKey), from: events.id)
+        #expect(model.state == .collapsed)
+        model.stopModules()
+    }
+
+    @Test func unlockStaysNextToNotch() {
+        let model = IslandViewModel(settings: .ephemeral())
+        let service = MockSystemEventsService()
+        let events = SystemEventsModule(service: service, settings: .ephemeral())
+        model.setModules([events])
+        service.send(.screenUnlocked)
+        model.apply(.show(Activity(moduleID: events.id, key: SystemEventsModule.eventKey, priority: .medium, lifetime: .timed(.seconds(2)))), from: events.id)
+        #expect(model.state == .compact)
+        model.stopModules()
+    }
+
+    @Test func cardWidthFollowsText() {
+        let short = EventPresentation(.appLaunched(name: "Notes", bundleURL: nil)).alertSize.width
+        let long = EventPresentation(.appLaunched(name: "Ustawienia systemowe i coś jeszcze dłuższego", bundleURL: nil)).alertSize.width
+        #expect(short == 240)
+        #expect(long <= 380)
+        #expect(short < long)
     }
 }

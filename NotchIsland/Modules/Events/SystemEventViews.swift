@@ -66,6 +66,38 @@ struct EventPresentation {
         }
     }
 
+    /// Zdarzenie pokazywane jako krótka karta pod notchem (z nazwą), a nie obok niego.
+    var isAlert: Bool { compactText != nil }
+
+    static let alertHeight: CGFloat = 54
+    static let alertIconSize: CGFloat = 32
+    static var alertTitleFont: NSFont { .systemFont(ofSize: 14, weight: .semibold) }
+    static var alertSubtitleFont: NSFont { .systemFont(ofSize: 11.5, weight: .medium) }
+
+    /// Rozmiar karty: marginesy wyspy, ikona, odstęp i dłuższa z dwóch linijek.
+    var alertSize: CGSize {
+        let title = (title as NSString).size(withAttributes: [.font: Self.alertTitleFont]).width
+        let subtitle = ((subtitle ?? "") as NSString).size(withAttributes: [.font: Self.alertSubtitleFont]).width
+        let width = 2 * IslandMetrics.expandedPadding + Self.alertIconSize + 12 + ceil(max(title, subtitle)) + 10
+        // Dolną granicę i tak wyznacza wyspa (notch z polami compact), więc krótka nazwa
+        // daje wąską kartę zamiast pustej połowy.
+        return CGSize(width: min(max(width, 240), 380), height: Self.alertHeight)
+    }
+
+    /// Czcionka napisu obok notcha; z niej liczymy szerokość pola.
+    static var compactFont: NSFont { .systemFont(ofSize: 13, weight: .semibold) }
+    /// Odstęp treści od zaokrąglonych krawędzi wyspy.
+    static let compactEdgeInset: CGFloat = 9
+
+    /// Pole obok notcha dopasowane do napisu: krótka nazwa to wąska pigułka, a nie
+    /// stała szerokość z pustą przerwą w środku.
+    static func compactSideWidth(for text: String?) -> CGFloat {
+        guard let text else { return IslandMetrics.compactSideWidth }
+        let textWidth = (text as NSString).size(withAttributes: [.font: compactFont]).width
+        let width = ceil(textWidth) + compactEdgeInset + 2 + 8
+        return min(max(width, 52), 132)
+    }
+
     static func audioSymbol(name: String, bluetooth: Bool) -> String {
         let lowercased = name.lowercased()
         if lowercased.contains("airpods max") { return "airpodsmax" }
@@ -87,10 +119,12 @@ struct EventIcon: View {
         Group {
             switch presentation.icon {
             case .app(let url):
-                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                Image(nsImage: AppIconCache.icon(for: url))
                     .resizable()
                     .interpolation(.high)
+                    .antialiased(true)
                     .frame(width: size, height: size)
+                    .shadow(color: .white.opacity(0.08), radius: 3)
             case .symbol(let name, let color):
                 Image(systemName: name)
                     .font(.system(size: size * 0.75, weight: .semibold))
@@ -102,12 +136,49 @@ struct EventIcon: View {
                     .contentTransition(.symbolEffect(.replace))
             }
         }
-        // Bez własnego pojawiania się od zera: ikona wchodzi razem z treścią wyspy,
-        // a potem tylko podskakuje (wcześniej przez chwilę była pusta czarna wyspa).
-        .scaleEffect(appeared ? 1 : 0.85)
+        // Wejście jak w Dynamic Island: ikona „wskakuje” z rozmycia z lekkim odbiciem,
+        // gdy wyspa jeszcze się rozszerza.
+        .scaleEffect(appeared ? 1 : 0.55)
+        .blur(radius: appeared ? 0 : 4)
+        .opacity(appeared ? 1 : 0)
         .onAppear {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { appeared = true }
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.62).delay(0.04)) { appeared = true }
         }
+    }
+}
+
+/// Napis obok notcha: wjeżdża z rozmycia tuż po ikonie.
+@MainActor
+struct EventLabel: View {
+    let text: String
+    @State private var appeared = false
+
+    var body: some View {
+        Text(text)
+            .font(Font(EventPresentation.compactFont))
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .minimumScaleFactor(0.85)
+            .offset(x: appeared ? 0 : 6)
+            .blur(radius: appeared ? 0 : 3)
+            .opacity(appeared ? 1 : 0)
+            .onAppear {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.85).delay(0.1)) { appeared = true }
+            }
+    }
+}
+
+/// Ikony aplikacji wczytane raz (widok compact przelicza się przy każdej klatce animacji).
+@MainActor
+enum AppIconCache {
+    private static var icons: [URL: NSImage] = [:]
+
+    static func icon(for url: URL) -> NSImage {
+        if let icon = icons[url] { return icon }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        if icons.count > 32 { icons.removeAll() }
+        icons[url] = icon
+        return icon
     }
 }
 
@@ -130,25 +201,28 @@ struct SystemEventExpandedView: View {
     let module: SystemEventsModule
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             if let event = module.lastEvent {
                 let presentation = EventPresentation(event)
-                EventIcon(presentation: presentation, size: 44)
+                EventIcon(presentation: presentation, size: EventPresentation.alertIconSize)
                     .id(module.eventCount)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(presentation.title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(Font(EventPresentation.alertTitleFont))
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     if let subtitle = presentation.subtitle {
                         Text(subtitle)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .font(Font(EventPresentation.alertSubtitleFont))
+                            .foregroundStyle(.white.opacity(0.55))
                             .lineLimit(1)
                     }
                 }
+                .id(module.eventCount)
+                .transition(.islandContent)
             }
-            Spacer(minLength: 0)
             if module.isMicrophoneInUse || module.isCameraInUse {
+                Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
                     if module.isCameraInUse { Label("Kamera", systemImage: "video.fill").foregroundStyle(.green) }
                     if module.isMicrophoneInUse { Label("Mikrofon", systemImage: "mic.fill").foregroundStyle(.orange) }
@@ -156,6 +230,8 @@ struct SystemEventExpandedView: View {
                 .font(.system(size: 12, weight: .medium))
             }
         }
+        // Ikona z napisem wyśrodkowane w karcie, jak alerty Dynamic Island.
+        .fixedSize(horizontal: !(module.isMicrophoneInUse || module.isCameraInUse), vertical: false)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

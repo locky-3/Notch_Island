@@ -78,12 +78,23 @@ final class SystemEventsModule: IslandModule {
 
     // MARK: Widoki
 
-    /// Niska pigułka: ikona i dwie linijki tekstu.
-    var expandedSize: CGSize { CGSize(width: 320, height: 66) }
+    /// Uruchomienie aplikacji, słuchawki i schowek wysuwają się na chwilę jako mała karta
+    /// pod notchem (jak alert „AirPods połączone” w iPhonie). Odblokowanie zostaje kłódką
+    /// obok notcha, a kamera i mikrofon kropką.
+    func presentsExpanded(_ activity: Activity) -> Bool {
+        guard activity.key == Self.eventKey, let lastEvent else { return false }
+        return EventPresentation(lastEvent).isAlert
+    }
+
+    /// Karta dopasowana do tekstu: ikona i dwie linijki, bez pustych pól.
+    var expandedSize: CGSize {
+        guard let lastEvent else { return CGSize(width: 300, height: EventPresentation.alertHeight) }
+        return EventPresentation(lastEvent).alertSize
+    }
 
     func compactWidth(for activity: Activity) -> CGFloat {
         guard activity.key == Self.eventKey, let lastEvent else { return IslandMetrics.compactSideWidth }
-        return EventPresentation(lastEvent).compactText == nil ? IslandMetrics.compactSideWidth : 96
+        return EventPresentation.compactSideWidth(for: EventPresentation(lastEvent).compactText)
     }
 
     func compactLeading(for activity: Activity) -> some View {
@@ -91,12 +102,12 @@ final class SystemEventsModule: IslandModule {
             if activity.key == Self.privacyKey {
                 PrivacyIcons(microphone: isMicrophoneInUse, camera: isCameraInUse)
             } else if let lastEvent {
-                EventIcon(presentation: EventPresentation(lastEvent), size: 20)
+                EventIcon(presentation: EventPresentation(lastEvent), size: 22)
                     .id(eventCount)
                     .transition(.islandContent)
             }
         }
-        .padding(.leading, 6)
+        .padding(.leading, EventPresentation.compactEdgeInset)
     }
 
     func compactTrailing(for activity: Activity) -> some View {
@@ -106,15 +117,12 @@ final class SystemEventsModule: IslandModule {
                     .fill(isCameraInUse ? .green : .orange)
                     .frame(width: 7, height: 7)
             } else if let lastEvent, let text = EventPresentation(lastEvent).compactText {
-                Text(text)
-                    .font(.system(size: 13, weight: .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                EventLabel(text: text)
                     .id(eventCount)
                     .transition(.islandContent)
             }
         }
-        .padding(.trailing, 8)
+        .padding(.trailing, EventPresentation.compactEdgeInset + 2)
     }
 
     func expandedView() -> some View {
