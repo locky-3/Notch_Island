@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 import Testing
 @testable import NotchIsland
 
@@ -113,6 +114,32 @@ struct IslandViewModelTests {
         #expect(model.state == .collapsed)
     }
 
+    @Test func crossingTheHoverBoundaryRepeatedlyKeepsActiveIslandCompact() async throws {
+        let model = IslandViewModel(settings: .ephemeral(hoverDelayMilliseconds: 100))
+        let battery = BatteryModule(service: MockPowerService())
+        model.setModules([battery])
+        defer { model.stopModules() }
+
+        let activity = Activity(moduleID: battery.id, key: "connected", priority: .high, lifetime: .continuous)
+        model.apply(.show(activity), from: battery.id)
+        let compactSize = model.shapeSize
+
+        for _ in 0..<3 {
+            model.setHovering(true)
+            model.setHovering(false)
+            #expect(model.state == .compact)
+        }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(model.state == .compact)
+        #expect(model.shapeSize == compactSize)
+
+        model.setHovering(true)
+        #expect(await eventually { model.state == .expanded })
+        model.setHovering(false)
+        #expect(model.state == .compact)
+        #expect(model.shapeSize == compactSize)
+    }
+
     @Test func pillWithoutNotchHasNoEars() {
         let model = IslandViewModel(settings: .ephemeral())
         model.updateGeometry(NotchGeometry(
@@ -124,5 +151,46 @@ struct IslandViewModelTests {
         #expect(model.topCornerRadius == 0)
         #expect(model.bottomCornerRadius == 16)
         #expect(model.shapeSize == NotchGeometry.virtualPillSize)
+    }
+}
+
+@MainActor
+@Suite("Kształt wyspy")
+struct IslandShapeTests {
+    @Test(arguments: [true, false])
+    func resizeKeepsShapeFlushAndSymmetric(hasNotch: Bool) {
+        let notch = hasNotch ? CGSize(width: 185, height: 32) : NotchGeometry.virtualPillSize
+        let ear = hasNotch ? IslandMetrics.notchEarRadius : 0
+        let compactRadius = hasNotch ? IslandMetrics.notchBottomRadius : notch.height / 2
+        let compactWidth = notch.width + 2 * (IslandMetrics.compactSideWidth + ear)
+        let expandedWidth = IslandMetrics.expandedMinWidth + 2 * ear
+        let shape = IslandShape(topCornerRadius: ear, bottomCornerRadius: compactRadius)
+        let expanded = IslandShape(topCornerRadius: ear, bottomCornerRadius: IslandMetrics.expandedBottomRadius)
+
+        for step in 0...20 {
+            let progress = CGFloat(step) / 20
+            var sample = shape
+            var change = expanded.animatableData - shape.animatableData
+            change.scale(by: Double(progress))
+            sample.animatableData += change
+            let rect = CGRect(
+                x: 0, y: 0,
+                width: compactWidth + (expandedWidth - compactWidth) * progress,
+                height: notch.height + IslandMetrics.expandedContentHeight * progress
+            )
+            let path = sample.path(in: rect)
+            let bounds = path.boundingRect
+            #expect(rect.insetBy(dx: -0.01, dy: -0.01).contains(bounds))
+            #expect(bounds.insetBy(dx: -0.01, dy: -0.01).contains(rect))
+            #expect(path.contains(CGPoint(x: rect.midX, y: 0.5)))
+            #expect(path.contains(CGPoint(x: rect.midX, y: rect.maxY - 0.5)))
+            #expect(!path.contains(CGPoint(x: 0.5, y: rect.maxY - 0.5)))
+
+            for y in [rect.height * 0.1, rect.midY, rect.height * 0.9] {
+                for x in [CGFloat(1), ear + 0.5, ear + 15] {
+                    #expect(path.contains(CGPoint(x: x, y: y)) == path.contains(CGPoint(x: rect.maxX - x, y: y)))
+                }
+            }
+        }
     }
 }

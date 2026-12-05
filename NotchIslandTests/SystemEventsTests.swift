@@ -56,6 +56,40 @@ struct SystemEventsTests {
         module.stop()
     }
 
+    @Test(arguments: SystemEventKind.allCases)
+    func eachEventSettingControlsItsIndicator(kind: SystemEventKind) {
+        let event: SystemEvent = switch kind {
+        case .appLaunch: .appLaunched(name: "Safari", bundleURL: nil)
+        case .audioDevice: .audioOutputConnected(name: "AirPods", isBluetooth: true)
+        case .microphone: .microphoneInUse(true)
+        case .camera: .cameraInUse(true)
+        case .screenUnlock: .screenUnlocked
+        case .clipboard: .copied(.text, appName: nil, bundleURL: nil)
+        }
+        let settings = SettingsStore.ephemeral()
+        let (module, service) = makeModule(settings)
+        module.start()
+        defer { module.stop() }
+
+        settings.setEventKind(kind, enabled: false)
+        service.send(event)
+        #expect(module.lastEvent == nil)
+        #expect(module.eventCount == 0)
+        #expect(!module.isMicrophoneInUse && !module.isCameraInUse)
+
+        settings.setEventKind(kind, enabled: true)
+        service.send(event)
+        switch kind {
+        case .microphone:
+            #expect(module.isMicrophoneInUse)
+        case .camera:
+            #expect(module.isCameraInUse)
+        default:
+            #expect(module.lastEvent == event)
+            #expect(module.eventCount == 1)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func cameraAndMicrophoneStayVisibleWhileInUse() async {
         let (module, service) = makeModule()

@@ -71,6 +71,38 @@ struct SettingsStoreTests {
         #expect(store.modulePriority("timer") > store.modulePriority("music"))
     }
 
+    @Test func weatherSourceAndPomodoroDurationsSurviveReload() {
+        let defaults = UserDefaults.ephemeral()
+        let settings = SettingsStore(defaults: defaults)
+        settings.weatherCity = "Gdańsk"
+        settings.timerFocusMinutes = 40
+        settings.timerShortBreakMinutes = 8
+        settings.timerLongBreakMinutes = 20
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(WeatherSource(city: reloaded.weatherCity) == .city("Gdańsk"))
+        #expect(reloaded.timerFocusMinutes == 40)
+        #expect(reloaded.timerShortBreakMinutes == 8)
+        #expect(reloaded.timerLongBreakMinutes == 20)
+
+        reloaded.weatherCity = ""
+        #expect(WeatherSource(city: SettingsStore(defaults: defaults).weatherCity) == .device)
+    }
+
+    @Test(arguments: SystemEventKind.allCases)
+    func eventPreferenceSurvivesReload(kind: SystemEventKind) {
+        let defaults = UserDefaults.ephemeral()
+        let settings = SettingsStore(defaults: defaults)
+        #expect(settings.isEventKindEnabled(kind))
+
+        settings.setEventKind(kind, enabled: false)
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.disabledEventKinds == [kind])
+
+        reloaded.setEventKind(kind, enabled: true)
+        #expect(SettingsStore(defaults: defaults).disabledEventKinds.isEmpty)
+    }
+
     @Test func newModulesAreAppendedAndRemovedOnesKeepTheirPlace() {
         let defaults = UserDefaults.ephemeral()
         let store = SettingsStore(defaults: defaults)
