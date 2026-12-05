@@ -107,7 +107,12 @@ actor WeatherService: WeatherServicing {
 
 struct MockWeatherService: WeatherServicing {
     let sample: WeatherForecast
+    /// Błąd zwracany zamiast prognozy (wtedy nie ma też pamięci podręcznej).
+    var failure: WeatherError?
 
-    func cached(for source: WeatherSource) async -> WeatherForecast? { sample }
-    func forecast(for source: WeatherSource, coordinate: WeatherCoordinate?) async throws -> WeatherForecast { sample }
+    func cached(for source: WeatherSource) async -> WeatherForecast? { failure == nil ? sample : nil }
+    func forecast(for source: WeatherSource, coordinate: WeatherCoordinate?) async throws -> WeatherForecast {
+        if let failure { throw failure }
+        return sample
+    }
 }

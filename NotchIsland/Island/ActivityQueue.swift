@@ -4,6 +4,10 @@ import Foundation
 ///
 /// Kolejność: wyższy priorytet aktywności → aktywność czasowa przed ciągłą
 /// (krótkie przerywają ciągłe) → wyższy priorytet modułu → nowsza.
+///
+/// Kolejność modułów z ustawień (`modulePriority`) rozstrzyga więc tylko remisy: działa,
+/// gdy dwie aktywności mają ten sam priorytet i obie są czasowe albo obie ciągłe.
+/// Nie wypycha pilniejszej aktywności innego modułu.
 /// Czysta wartość z jawnie podawanym czasem, więc testy nie potrzebują zegara.
 struct ActivityQueue: Sendable {
     private struct Entry: Sendable {

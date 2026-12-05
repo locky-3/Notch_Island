@@ -30,7 +30,8 @@ struct SettingsView: View {
                 AboutView()
             }
         }
-        .frame(width: 520, height: 400)
+        // Wyższe okno: wszystkie moduły mieszczą się bez przewijania.
+        .frame(width: 600, height: 580)
     }
 }
 
@@ -98,19 +99,22 @@ private struct ModulesSettingsView: View {
     private var settings: SettingsStore { activation.settings }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             List {
-                ForEach(settings.modules) { module in
-                    ModuleRow(module: module, activation: activation)
+                ForEach(Array(settings.modules.enumerated()), id: \.element.id) { index, module in
+                    ModuleRow(module: module, rank: index + 1, count: settings.modules.count, activation: activation)
                 }
                 .onMove { settings.moveModules(fromOffsets: $0, toOffset: $1) }
             }
             .listStyle(.bordered(alternatesRowBackgrounds: true))
 
-            Text("Przeciągnij, żeby zmienić kolejność: moduł wyżej wygrywa, gdy dwa chcą się pokazać naraz. Wyłączony moduł nie działa w tle. O uprawnienia pytamy dopiero przy włączaniu modułu.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Kolejność rozstrzyga tylko remisy: gdy dwa moduły chcą się pokazać z takim samym priorytetem (np. muzyka i pogoda w tle), wygrywa ten wyżej. Pilne rzeczy (głośność, krytyczna bateria, koniec minutnika) i krótkie zdarzenia zawsze mają pierwszeństwo.")
+                Text("Zmieniaj kolejność strzałkami, z menu po kliknięciu prawym przyciskiem albo przeciągając wiersz. Wyłączony moduł nie działa w tle. O uprawnienia pytamy dopiero przy włączaniu modułu.")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
         .onAppear { activation.permissions.refresh() }
@@ -122,63 +126,155 @@ private struct ModulesSettingsView: View {
 
 private struct ModuleRow: View {
     let module: SettingsStore.ModuleDescriptor
+    let rank: Int
+    let count: Int
     let activation: ModuleActivation
 
+    private var settings: SettingsStore { activation.settings }
+    private var isEnabled: Bool { settings.isModuleEnabled(module.id) }
+    private var required: [AppPermission] { activation.requiredPermissions(for: module) }
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.tertiary)
+        HStack(alignment: .center, spacing: 10) {
+            Text("\(rank).")
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 22, alignment: .trailing)
             Image(systemName: module.systemImage)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {
-                Text(module.name)
-                if !module.permissions.isEmpty {
-                    HStack(spacing: 10) {
-                        ForEach(module.permissions) { permission in
-                            PermissionBadge(permission: permission, status: activation.permissions.status(of: permission))
+                HStack(spacing: 6) {
+                    Text(module.name)
+                    if isEnabled, !required.isEmpty {
+                        ReadinessTag(isWaiting: activation.isWaitingForPermission(module))
+                    }
+                }
+                if !required.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(required) { permission in
+                            PermissionBadge(permission: permission, activation: activation)
                         }
                     }
                 }
             }
             Spacer()
+            MoveButtons(module: module, rank: rank, count: count, settings: settings)
             Toggle(
                 module.name,
-                isOn: Binding(
-                    get: { activation.settings.isModuleEnabled(module.id) },
-                    set: { activation.setEnabled($0, for: module) }
-                )
+                isOn: Binding(get: { isEnabled }, set: { activation.setEnabled($0, for: module) })
             )
             .labelsHidden()
             .toggleStyle(.switch)
+            .accessibilityLabel("Włącz moduł \(module.name)")
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 3)
+        .contextMenu {
+            Button("Przenieś na górę") { settings.moveModule(module.id, by: -count) }.disabled(rank == 1)
+            Button("Przenieś wyżej") { settings.moveModule(module.id, by: -1) }.disabled(rank == 1)
+            Button("Przenieś niżej") { settings.moveModule(module.id, by: 1) }.disabled(rank == count)
+            Button("Przenieś na dół") { settings.moveModule(module.id, by: count) }.disabled(rank == count)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Przenieś wyżej") { settings.moveModule(module.id, by: -1) }
+        .accessibilityAction(named: "Przenieś niżej") { settings.moveModule(module.id, by: 1) }
     }
 }
 
-private struct PermissionBadge: View {
-    let permission: AppPermission
-    let status: PermissionStatus
+/// Strzałki zmiany kolejności: zwykłe przyciski, więc działają z klawiatury (Tab + spacja)
+/// i VoiceOver, a nie tylko przeciąganiem.
+private struct MoveButtons: View {
+    let module: SettingsStore.ModuleDescriptor
+    let rank: Int
+    let count: Int
+    let settings: SettingsStore
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 2) {
+            Button { settings.moveModule(module.id, by: -1) } label: {
+                Image(systemName: "chevron.up")
+            }
+            .disabled(rank == 1)
+            .help("Przenieś \(module.name) wyżej")
+            .accessibilityLabel("Przenieś \(module.name) wyżej")
+            Button { settings.moveModule(module.id, by: 1) } label: {
+                Image(systemName: "chevron.down")
+            }
+            .disabled(rank == count)
+            .help("Przenieś \(module.name) niżej")
+            .accessibilityLabel("Przenieś \(module.name) niżej")
+        }
+        .buttonStyle(.borderless)
+        .controlSize(.small)
+    }
+}
+
+/// Czy włączony moduł może działać: „Gotowy” albo „Czeka na zgodę”.
+private struct ReadinessTag: View {
+    let isWaiting: Bool
+
+    var body: some View {
+        Text(isWaiting ? "Czeka na zgodę" : "Gotowy")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(isWaiting ? .orange : .green)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background((isWaiting ? Color.orange : Color.green).opacity(0.15), in: Capsule())
+    }
+}
+
+/// Stan uprawnienia zwykłymi słowami, z akcją, gdy coś trzeba zrobić.
+private struct PermissionBadge: View {
+    let permission: AppPermission
+    let activation: ModuleActivation
+    @State private var isRequesting = false
+
+    private var status: PermissionStatus { activation.permissions.status(of: permission) }
+
+    var body: some View {
+        HStack(spacing: 4) {
             Image(systemName: icon)
                 .foregroundStyle(color)
-            Text(permission.title)
-            if status == .denied {
-                Button("Ustawienia") { NSWorkspace.shared.open(permission.settingsURL) }
+            Text("\(permission.title): \(description)")
+            switch status {
+            case .notDetermined:
+                Button("Zezwól") {
+                    isRequesting = true
+                    Task {
+                        await activation.permissions.request(permission)
+                        isRequesting = false
+                    }
+                }
+                .buttonStyle(.link)
+                .foregroundStyle(Color.accentColor)
+                .disabled(isRequesting)
+            case .denied:
+                Button("Otwórz Ustawienia systemowe") { NSWorkspace.shared.open(permission.settingsURL) }
                     .buttonStyle(.link)
+                    .foregroundStyle(Color.accentColor)
+            default:
+                EmptyView()
             }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .help("\(permission.title): \(status.title)")
+    }
+
+    private var description: String {
+        switch status {
+        case .granted: "dostęp przyznany"
+        case .denied: "brak dostępu"
+        case .notDetermined: "jeszcze nie zapytano"
+        case .unknown: "sprawdzane przy pierwszym użyciu"
+        case .unavailable: "niedostępne w tej wersji"
+        }
     }
 
     private var icon: String {
         switch status {
         case .granted: "checkmark.circle.fill"
         case .denied: "xmark.circle.fill"
-        case .notDetermined, .unknown: "questionmark.circle"
+        case .notDetermined: "exclamationmark.circle"
+        case .unknown: "clock"
         case .unavailable: "minus.circle"
         }
     }
@@ -187,8 +283,8 @@ private struct PermissionBadge: View {
         switch status {
         case .granted: .green
         case .denied: .red
-        case .notDetermined, .unknown: .orange
-        case .unavailable: .secondary
+        case .notDetermined: .orange
+        case .unknown, .unavailable: .secondary
         }
     }
 }

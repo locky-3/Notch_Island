@@ -19,6 +19,7 @@ final class WeatherModule: IslandModule {
     @ObservationIgnored private let location: any WeatherLocating
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let permissionCenter: PermissionCenter
+    @ObservationIgnored private let status: WeatherLookupStatus
     @ObservationIgnored private var currentSource: WeatherSource?
     @ObservationIgnored private var hasLocationAccess = false
     @ObservationIgnored private var observationID: UUID?
@@ -31,7 +32,9 @@ final class WeatherModule: IslandModule {
     init(service: any WeatherServicing = WeatherService(),
          location: any WeatherLocating = SystemWeatherLocation(),
          settings: SettingsStore = .shared,
-         permissionCenter: PermissionCenter = .shared) {
+         permissionCenter: PermissionCenter = .shared,
+         status: WeatherLookupStatus = .shared) {
+        self.status = status
         self.service = service
         self.location = location
         self.settings = settings
@@ -77,6 +80,7 @@ final class WeatherModule: IslandModule {
         cancelRefresh()
         forecast = nil
         error = nil
+        status.update(.idle)
         activities.endAll()
     }
 
@@ -110,12 +114,13 @@ final class WeatherModule: IslandModule {
     private func refresh() {
         guard let source = currentSource, refreshTask == nil else { return }
         if source == .device && !hasLocationAccess {
-            error = WeatherError.locationUnavailable.localizedDescription
+            fail(WeatherError.locationUnavailable.localizedDescription)
             return
         }
 
         error = nil
         isRefreshing = true
+        status.update(.loading)
         refreshTask = Task { [weak self, service, location] in
             let cached = await service.cached(for: source)
             guard !Task.isCancelled else { return }
@@ -127,16 +132,22 @@ final class WeatherModule: IslandModule {
                 self?.publish(forecast)
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.error = (error as? WeatherError ?? .serviceUnavailable).localizedDescription
+                self?.fail((error as? WeatherError ?? .serviceUnavailable).localizedDescription)
             }
             self?.isRefreshing = false
             self?.refreshTask = nil
         }
     }
 
+    private func fail(_ message: String) {
+        error = message
+        status.update(.failed(message))
+    }
+
     private func publish(_ forecast: WeatherForecast) {
         let first = self.forecast == nil
         self.forecast = forecast
+        status.update(.found(place: forecast.place, degrees: forecast.current.degrees))
         if first { activities.show("weather", priority: .low, lifetime: .continuous) }
     }
 

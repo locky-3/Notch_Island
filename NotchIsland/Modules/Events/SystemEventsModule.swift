@@ -25,6 +25,10 @@ final class SystemEventsModule: IslandModule {
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let activities = ActivityChannel(moduleID: "events")
     @ObservationIgnored private var isRunning = false
+    /// Stan urządzeń z systemu, niezależnie od ustawień; widoczny stan to ten i ustawienie.
+    @ObservationIgnored private var microphoneRunning = false
+    @ObservationIgnored private var cameraRunning = false
+    @ObservationIgnored private var isPrivacyShown = false
 
     var activityUpdates: AsyncStream<ActivityUpdate> { activities.updates }
 
@@ -36,6 +40,7 @@ final class SystemEventsModule: IslandModule {
     func start() {
         guard !isRunning else { return }
         isRunning = true
+        observeEventSettings()
         service.start { [weak self] event in self?.handle(event) }
     }
 
@@ -44,19 +49,22 @@ final class SystemEventsModule: IslandModule {
         isRunning = false
         service.stop()
         lastEvent = nil
+        microphoneRunning = false
+        cameraRunning = false
         isMicrophoneInUse = false
         isCameraInUse = false
+        isPrivacyShown = false
         activities.endAll()
     }
 
     func handle(_ event: SystemEvent) {
         switch event {
         case .microphoneInUse(let inUse):
-            isMicrophoneInUse = inUse && settings.isEventKindEnabled(.microphone)
-            updatePrivacyActivity()
+            microphoneRunning = inUse
+            applyPrivacySettings()
         case .cameraInUse(let inUse):
-            isCameraInUse = inUse && settings.isEventKindEnabled(.camera)
-            updatePrivacyActivity()
+            cameraRunning = inUse
+            applyPrivacySettings()
         default:
             guard settings.isEventKindEnabled(event.kind) else { return }
             withAnimation(IslandViewModel.animation) {
@@ -68,8 +76,32 @@ final class SystemEventsModule: IslandModule {
         }
     }
 
-    private func updatePrivacyActivity() {
-        if isMicrophoneInUse || isCameraInUse {
+    /// Ustawienia działają od razu: wyłączenie kamery albo mikrofonu w trakcie użycia
+    /// gasi wskaźnik, a wyłączenie rodzaju bieżącego zdarzenia chowa jego kartę.
+    private func observeEventSettings() {
+        guard isRunning else { return }
+        withObservationTracking {
+            _ = settings.disabledEventKinds
+        } onChange: { [weak self] in
+            // onChange przychodzi przed zapisem nowej wartości.
+            Task { @MainActor [weak self] in
+                guard let self, isRunning else { return }
+                applyPrivacySettings()
+                if let lastEvent, !settings.isEventKindEnabled(lastEvent.kind) {
+                    activities.end(Self.eventKey)
+                }
+                observeEventSettings()
+            }
+        }
+    }
+
+    private func applyPrivacySettings() {
+        isMicrophoneInUse = microphoneRunning && settings.isEventKindEnabled(.microphone)
+        isCameraInUse = cameraRunning && settings.isEventKindEnabled(.camera)
+        let visible = isMicrophoneInUse || isCameraInUse
+        guard visible != isPrivacyShown else { return }
+        isPrivacyShown = visible
+        if visible {
             activities.show(Self.privacyKey, priority: .low, lifetime: .continuous)
         } else {
             activities.end(Self.privacyKey)

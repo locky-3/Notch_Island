@@ -66,14 +66,38 @@ struct SystemEventsTests {
         guard case .show(let privacy)? = await updates.next() else { Issue.record("brak aktywności"); return }
         #expect(privacy.key == SystemEventsModule.privacyKey)
         #expect(privacy.lifetime == .continuous)
+        // Wskaźnik już widać: kolejne urządzenie nie wysyła drugiego „show”.
         service.send(.microphoneInUse(true))
-        _ = await updates.next()
         #expect(module.isCameraInUse && module.isMicrophoneInUse)
 
         service.send(.cameraInUse(false))
-        _ = await updates.next()
+        #expect(!module.isCameraInUse && module.isMicrophoneInUse)
         service.send(.microphoneInUse(false))
         #expect(await updates.next() == .end(key: SystemEventsModule.privacyKey))
+        module.stop()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func disablingCameraAndMicrophoneClearsIndicatorsImmediately() async {
+        let settings = SettingsStore.ephemeral()
+        let (module, service) = makeModule(settings)
+        var updates = module.activityUpdates.makeAsyncIterator()
+        module.start()
+        service.send(.cameraInUse(true))
+        service.send(.microphoneInUse(true))
+        guard case .show? = await updates.next() else { Issue.record("brak wskaźnika"); return }
+
+        // Bez kolejnego zdarzenia z urządzenia: samo ustawienie gasi wskaźniki.
+        settings.setEventKind(.camera, enabled: false)
+        settings.setEventKind(.microphone, enabled: false)
+        #expect(await updates.next() == .end(key: SystemEventsModule.privacyKey))
+        #expect(!module.isCameraInUse && !module.isMicrophoneInUse)
+
+        // Ponowne włączenie, gdy kamera nadal działa, przywraca wskaźnik.
+        settings.setEventKind(.camera, enabled: true)
+        guard case .show(let again)? = await updates.next() else { Issue.record("brak wskaźnika"); return }
+        #expect(again.key == SystemEventsModule.privacyKey)
+        #expect(module.isCameraInUse && !module.isMicrophoneInUse)
         module.stop()
     }
 

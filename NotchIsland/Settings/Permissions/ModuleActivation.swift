@@ -59,6 +59,24 @@ final class ModuleActivation {
         self.permissions = permissions
     }
 
+    /// Uprawnienia, których moduł naprawdę teraz potrzebuje (Pogoda z wpisanym miastem
+    /// nie potrzebuje lokalizacji).
+    func requiredPermissions(for module: SettingsStore.ModuleDescriptor) -> [AppPermission] {
+        if module.id == WeatherModule.identifier, case .city = WeatherSource(city: settings.weatherCity) {
+            return module.permissions.filter { $0 != .location }
+        }
+        return module.permissions
+    }
+
+    /// Włączony moduł, któremu brakuje zgody (np. Kalendarz bez dostępu do kalendarzy).
+    /// „Sprawdzane przy użyciu” (Automatyzacja) nie blokuje gotowości.
+    func isWaitingForPermission(_ module: SettingsStore.ModuleDescriptor) -> Bool {
+        settings.isModuleEnabled(module.id) && requiredPermissions(for: module).contains {
+            let status = permissions.status(of: $0)
+            return status == .notDetermined || status == .denied
+        }
+    }
+
     /// Przełącznik w ustawieniach.
     func setEnabled(_ enabled: Bool, for module: SettingsStore.ModuleDescriptor) {
         guard enabled else {
@@ -66,9 +84,7 @@ final class ModuleActivation {
             return
         }
         var module = module
-        if module.id == WeatherModule.identifier, case .city = WeatherSource(city: settings.weatherCity) {
-            module.permissions.removeAll { $0 == .location }
-        }
+        module.permissions = requiredPermissions(for: module)
         if permissions.missing(module.permissions).isEmpty {
             settings.setModule(module.id, enabled: true)
         } else {

@@ -50,6 +50,35 @@ struct WeatherModuleTests {
         #expect(module.forecast == nil)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func lookupResultIsVisibleInSettings() async throws {
+        let settings = SettingsStore.ephemeral()
+        settings.weatherCity = "Nieistniejące"
+        let status = WeatherLookupStatus()
+        let module = WeatherModule(
+            service: MockWeatherService(sample: try sample(), failure: .cityNotFound),
+            location: SpyWeatherLocation(), settings: settings,
+            permissionCenter: PermissionCenter(checker: MockPermissionChecker(statuses: [.location: .denied])),
+            status: status
+        )
+        module.start()
+        // Pierwsze wyszukiwanie się nie udaje: błąd trafia do ustawień, choć wyspa nie ma aktywności.
+        #expect(await eventually { status.state == .failed(WeatherError.cityNotFound.localizedDescription) })
+        #expect(module.forecast == nil)
+        module.stop()
+        #expect(status.state == .idle)
+
+        let found = WeatherLookupStatus()
+        let working = WeatherModule(
+            service: MockWeatherService(sample: try sample()), location: SpyWeatherLocation(), settings: settings,
+            permissionCenter: PermissionCenter(checker: MockPermissionChecker(statuses: [.location: .denied])),
+            status: found
+        )
+        working.start()
+        #expect(await eventually { found.state == .found(place: "Gdańsk, Polska", degrees: try! sample().current.degrees) })
+        working.stop()
+    }
+
     @Test func withoutCityAndLocationAccessShowsHint() {
         let location = SpyWeatherLocation()
         let module = WeatherModule(

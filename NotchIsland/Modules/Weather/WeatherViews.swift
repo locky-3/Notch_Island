@@ -48,6 +48,7 @@ struct WeatherExpandedView: View {
 struct WeatherSettingsView: View {
     var settings: SettingsStore
     var permissions: PermissionCenter
+    var status: WeatherLookupStatus = .shared
     @State private var draft = ""
     @State private var requestingLocation = false
 
@@ -56,6 +57,7 @@ struct WeatherSettingsView: View {
             Section("Źródło prognozy") {
                 TextField("Miasto", text: $draft, prompt: Text("np. Gdańsk, Polska"))
                     .onSubmit(saveCity)
+                lookupResult
                 HStack {
                     Button("Zapisz miasto") { saveCity() }
                         .disabled(WeatherSource(city: draft) == .device)
@@ -87,6 +89,36 @@ struct WeatherSettingsView: View {
         }
         .formStyle(.grouped)
         .onAppear { draft = settings.weatherCity }
+    }
+
+    /// Wynik pobrania prognozy dla zapisanego źródła: inaczej błąd (np. nieznane miasto)
+    /// byłby widoczny tylko na wyspie, a tam nie ma czego rozwinąć.
+    @ViewBuilder
+    private var lookupResult: some View {
+        Group {
+            if !settings.isModuleEnabled(WeatherModule.identifier) {
+                Label("Moduł Pogoda jest wyłączony. Włącz go w zakładce Moduły, żeby sprawdzić prognozę.", systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+            } else {
+                switch status.state {
+                case .idle:
+                    EmptyView()
+                case .loading:
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.mini)
+                        Text("Sprawdzanie prognozy…").foregroundStyle(.secondary)
+                    }
+                case .found(let place, let degrees):
+                    Label("Znaleziono: \(place), \(degrees)°", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                case .failed(let message):
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .font(.caption)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func saveCity() {

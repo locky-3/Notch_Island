@@ -152,6 +152,15 @@ final class SettingsStore {
         return modules.count - index
     }
 
+    /// Przesuwa moduł o `offset` pozycji (ujemny = wyżej). Przyciski i menu na liście modułów,
+    /// także z klawiatury. Poza zakresem: zostaje na brzegu.
+    func moveModule(_ id: String, by offset: Int) {
+        guard let index = modules.firstIndex(where: { $0.id == id }) else { return }
+        let target = min(max(index + offset, 0), modules.count - 1)
+        guard target != index else { return }
+        moveModules(fromOffsets: IndexSet(integer: index), toOffset: target > index ? target + 1 : target)
+    }
+
     /// Przeciąganie na liście modułów (`onMove`).
     func moveModules(fromOffsets source: IndexSet, toOffset destination: Int) {
         var reordered = modules
