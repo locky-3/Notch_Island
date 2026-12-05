@@ -4,6 +4,9 @@ import CoreGraphics
 enum IslandMetrics {
     /// Szerokość pola na widok modułu po lewej i prawej stronie notcha (stan compact).
     static let compactSideWidth: CGFloat = 40
+    /// Odstęp między lewą i prawą częścią treści w pigułce (ekran bez notcha: nie ma
+    /// wycięcia, więc obie części stoją obok siebie).
+    static let pillContentSpacing: CGFloat = 10
     /// Minimalna szerokość rozwiniętej wyspy (bez uszu).
     static let expandedMinWidth: CGFloat = 400
     /// Wysokość treści pod notchem w stanie expanded.

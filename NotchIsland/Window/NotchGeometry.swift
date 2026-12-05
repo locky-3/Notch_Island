@@ -6,7 +6,8 @@ import AppKit
 /// Czysta wartość: liczy się z parametrów ekranu, więc da się ją testować bez `NSScreen`.
 struct NotchGeometry: Equatable, Sendable {
     /// Rozmiar pigułki na ekranie bez notcha.
-    static let virtualPillSize = CGSize(width: 200, height: 32)
+    /// Bezczynna pigułka na ekranie bez notcha: mała, bo nie zasłania żadnego wycięcia.
+    static let virtualPillSize = CGSize(width: 120, height: 32)
 
     let screenFrame: CGRect
     /// Prostokąt notcha (albo pigułki), przyklejony do górnej krawędzi ekranu.

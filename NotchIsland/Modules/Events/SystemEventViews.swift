@@ -204,7 +204,9 @@ struct SystemEventExpandedView: View {
         HStack(spacing: 12) {
             if let event = module.lastEvent {
                 let presentation = EventPresentation(event)
+                // Stałe miejsce na ikonę: długi napis nie może jej ścisnąć ani przesunąć.
                 EventIcon(presentation: presentation, size: EventPresentation.alertIconSize)
+                    .frame(width: EventPresentation.alertIconSize, height: EventPresentation.alertIconSize)
                     .id(module.eventCount)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(presentation.title)
@@ -218,6 +220,8 @@ struct SystemEventExpandedView: View {
                             .lineLimit(1)
                     }
                 }
+                // Napis bierze resztę szerokości karty i skraca się wielokropkiem.
+                .layoutPriority(1)
                 .id(module.eventCount)
                 .transition(.islandContent)
             }
@@ -230,8 +234,7 @@ struct SystemEventExpandedView: View {
                 .font(.system(size: 12, weight: .medium))
             }
         }
-        // Ikona z napisem wyśrodkowane w karcie, jak alerty Dynamic Island.
-        .fixedSize(horizontal: !(module.isMicrophoneInUse || module.isCameraInUse), vertical: false)
+        // Krótki napis: ikona z tekstem wyśrodkowane, jak alerty Dynamic Island.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

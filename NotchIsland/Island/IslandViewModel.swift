@@ -17,10 +17,17 @@ enum IslandState: Sendable, Equatable {
 @Observable
 final class IslandViewModel {
     /// Sprężyna z lekkim odbiciem, jak Dynamic Island.
-    static let animation = Animation.spring(response: 0.42, dampingFraction: 0.74)
+    /// Z „Ogranicz ruch” w macOS: zwykłe, krótkie przejście bez sprężyny.
+    static var animation: Animation {
+        reduceMotion ? reducedAnimation : .spring(response: 0.42, dampingFraction: 0.74)
+    }
     /// Zwijanie bez odbicia: sprężyna z odbiciem na chwilę zwężała wyspę bardziej niż notch,
     /// a wtedy obok sprzętowego wycięcia było widać jego krawędź.
-    static let shrinkAnimation = Animation.spring(response: 0.34, dampingFraction: 1.0)
+    static var shrinkAnimation: Animation {
+        reduceMotion ? reducedAnimation : .spring(response: 0.34, dampingFraction: 1.0)
+    }
+    private static let reducedAnimation = Animation.easeInOut(duration: 0.2)
+    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Włączenie i kolejność modułów, opóźnienie hovera.
     let settings: SettingsStore
@@ -232,6 +239,24 @@ final class IslandViewModel {
 
     // MARK: Geometria
 
+    /// Zmierzona szerokość treści compact w pigułce (ekran bez notcha) dla danej aktywności.
+    private(set) var pillContent: (activity: Activity.ID, width: CGFloat)?
+
+    /// Widok podaje szerokość treści, a pigułka dopasowuje się do niej (bez pustego miejsca
+    /// na notch, którego nie ma).
+    func setPillContentWidth(_ width: CGFloat, for activity: Activity.ID) {
+        guard !hasNotch, activity == currentActivity?.id else { return }
+        if let pillContent, pillContent.activity == activity, abs(pillContent.width - width) < 0.5 { return }
+        withAnimation(Self.animation) { pillContent = (activity, width) }
+    }
+
+    /// Szerokość pigułki compact: zmierzona treść, a zanim ją zmierzymy, szacunek z pól modułu.
+    private var pillCompactWidth: CGFloat {
+        let measured = pillContent.flatMap { $0.activity == currentActivity?.id ? $0.width : nil }
+        let width = measured ?? 2 * compactSideWidth + IslandMetrics.pillContentSpacing
+        return max(notchSize.width, ceil(width))
+    }
+
     func updateGeometry(_ geometry: NotchGeometry) {
         notchSize = geometry.notchRect.size
         hasNotch = geometry.hasNotch
@@ -258,7 +283,9 @@ final class IslandViewModel {
                 ? CGSize(width: notchSize.width - 2 * IslandMetrics.collapsedInset, height: notchSize.height - IslandMetrics.collapsedInset)
                 : notchSize
         case .compact:
-            CGSize(width: notchSize.width + 2 * compactSideWidth, height: notchSize.height)
+            hasNotch
+                ? CGSize(width: notchSize.width + 2 * compactSideWidth, height: notchSize.height)
+                : CGSize(width: pillCompactWidth, height: notchSize.height)
         case .expanded:
             expandedBodySize(for: isFileDragNear ? dropTarget.flatMap { module(withID: $0.id) } : selectedModule)
         }

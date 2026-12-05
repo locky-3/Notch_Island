@@ -39,7 +39,8 @@ struct NotchGeometryTests {
             auxiliaryTopRightArea: nil
         )
         #expect(!geometry.hasNotch)
-        #expect(geometry.notchRect == CGRect(x: 1512 + 1280 - 100, y: 1440 - 32, width: 200, height: 32))
+        #expect(geometry.notchRect == CGRect(x: 1512 + 1280 - NotchGeometry.virtualPillSize.width / 2, y: 1440 - 32,
+                                         width: NotchGeometry.virtualPillSize.width, height: 32))
     }
 
     @Test func fallsBackWhenAreasLeaveNoGap() {
