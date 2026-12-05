@@ -85,12 +85,13 @@ final class SystemEventsModule: IslandModule {
         } onChange: { [weak self] in
             // onChange przychodzi przed zapisem nowej wartości.
             Task { @MainActor [weak self] in
-                guard let self, isRunning else { return }
-                applyPrivacySettings()
-                if let lastEvent, !settings.isEventKindEnabled(lastEvent.kind) {
-                    activities.end(Self.eventKey)
+                // Jawne self: Swift 6.1 (Xcode 16.4 w CI) nie przyjmuje tu niejawnego.
+                guard let self, self.isRunning else { return }
+                self.applyPrivacySettings()
+                if let lastEvent = self.lastEvent, !self.settings.isEventKindEnabled(lastEvent.kind) {
+                    self.activities.end(Self.eventKey)
                 }
-                observeEventSettings()
+                self.observeEventSettings()
             }
         }
     }
